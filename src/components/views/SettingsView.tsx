@@ -53,6 +53,8 @@ interface SettingsViewProps {
   settings: AppSettings;
   accountUsername?: string;
   accountVaultId?: string;
+  rememberLogin?: boolean;
+  onToggleRememberLogin?: (remember: boolean) => void;
   onLogout?: () => void;
   onUpdateSettings: (updates: Partial<AppSettings>) => void;
   onOpenSetPasscode: () => void;
@@ -68,6 +70,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   accountUsername,
   accountVaultId,
+  rememberLogin = false,
+  onToggleRememberLogin,
   onLogout,
   onUpdateSettings,
   onOpenSetPasscode,
@@ -442,9 +446,25 @@ create policy "Allow anon access" on expense_sync
               </div>
             </div>
           </div>
-          <span className="text-[11px] font-mono text-emerald-400 bg-[#0d241b] border border-emerald-800 px-2.5 py-1 rounded-none self-start sm:self-center">
-            Isolated Private Database
-          </span>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            {onToggleRememberLogin && (
+              <button
+                type="button"
+                onClick={() => onToggleRememberLogin(!rememberLogin)}
+                className={`h-8 px-3 rounded-none border text-[11px] font-semibold transition-colors cursor-pointer ${
+                  rememberLogin
+                    ? 'bg-[#0d241b] border-emerald-800 text-emerald-300 hover:bg-[#123326]'
+                    : 'bg-[#16181f] border-[#2c303d] text-zinc-400 hover:text-white'
+                }`}
+                title="When saved, you won't need username/password again on this device — only your 4-digit PIN"
+              >
+                {rememberLogin ? 'Saved on This Device (PIN Only)' : 'Save Login to This Device'}
+              </button>
+            )}
+            <span className="text-[11px] font-mono text-emerald-400 bg-[#0d241b] border border-emerald-800 px-2.5 py-1 rounded-none">
+              {accountVaultId === 'main' ? 'Primary Database' : 'Isolated Private Database'}
+            </span>
+          </div>
         </div>
       )}
 

@@ -1299,6 +1299,12 @@ export default function Home() {
                 settings={settings}
                 accountUsername={authUser.username}
                 accountVaultId={authUser.vaultId}
+                rememberLogin={authUser.rememberMe}
+                onToggleRememberLogin={(remember) => {
+                  const updated = { ...authUser, rememberMe: remember };
+                  saveAuthSession(updated);
+                  setAuthUser(updated);
+                }}
                 onLogout={handleLogout}
                 onUpdateSettings={handleUpdateSettings}
                 onOpenSetPasscode={() => setShowPasscodeSetup(true)}

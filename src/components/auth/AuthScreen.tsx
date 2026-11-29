@@ -194,14 +194,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           )}
 
           {/* Save login option */}
-          <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer select-none pt-1">
+          <label className="flex items-start gap-2.5 p-3 bg-[#16181f] border border-[#2c303d] text-xs text-zinc-200 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded-none border-[#2c303d] bg-[#16181f] accent-white cursor-pointer"
+              className="w-4 h-4 mt-0.5 rounded-none border-[#2c303d] bg-[#12141a] accent-white cursor-pointer shrink-0"
             />
-            <span>Save login on this device (stay signed in behind 4-digit PIN)</span>
+            <span>
+              <strong className="text-white block">Save login to this device</strong>
+              <span className="text-[11px] text-zinc-400">
+                Stay signed in automatically next time — only your 4-digit PIN will be required.
+              </span>
+            </span>
           </label>
 
           {/* Optional pre-existing local data carryover when creating first account */}
