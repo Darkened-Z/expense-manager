@@ -875,20 +875,12 @@ export const StorageService = {
     }
 
     // 3. Auto-lock inactivity check
-    const autoLockMinutes = typeof settings.autoLockMinutes === 'number' ? settings.autoLockMinutes : 0;
+    const autoLockMinutes = typeof settings.autoLockMinutes === 'number' ? settings.autoLockMinutes : 15;
     const lastActiveStr = sessionStorage.getItem(KEYS.LAST_ACTIVE_TIME);
 
-    // If auto-lock is 0 ("Immediately on Tab Close / Background"):
-    if (autoLockMinutes === 0) {
-      if (!lastActiveStr) {
-        this.setSessionLocked(true);
-        return true;
-      }
-      const lastActive = parseInt(lastActiveStr, 10);
-      if (isNaN(lastActive) || (Date.now() - lastActive) > 15 * 1000) {
-        this.setSessionLocked(true);
-        return true;
-      }
+    // If auto-lock is 0 ("On Browser / Tab Close"):
+    // sessionStorage already clears when the tab/browser closes, so keep the open tab unlocked until closed or manually locked.
+    if (autoLockMinutes <= 0) {
       return false;
     }
 

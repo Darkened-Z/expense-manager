@@ -32,7 +32,7 @@ export const DEFAULT_WALLETS: Wallet[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   passcodeHash: null,
   isLockEnabled: false,
-  autoLockMinutes: 0,
+  autoLockMinutes: 15,
   userName: 'User',
   userEmail: 'user@work.dev',
   currencySymbol: 'Rs. ',

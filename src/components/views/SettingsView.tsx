@@ -626,10 +626,12 @@ create policy "Allow anon access" on expense_sync
               onChange={(e) => onUpdateSettings({ autoLockMinutes: parseInt(e.target.value) })}
               className="bg-[#181b23] border border-[#2c303d] rounded-none px-3 py-1.5 text-xs text-zinc-300"
             >
-              <option value={0}>Immediately on Tab Close</option>
-              <option value={5}>After 5 Minutes</option>
-              <option value={15}>After 15 Minutes</option>
-              <option value={60}>After 1 Hour</option>
+              <option value={0}>On Browser / Tab Close</option>
+              <option value={5}>After 5 Minutes Idle</option>
+              <option value={15}>After 15 Minutes Idle</option>
+              <option value={30}>After 30 Minutes Idle</option>
+              <option value={60}>After 1 Hour Idle</option>
+              <option value={240}>After 4 Hours Idle</option>
             </select>
           </div>
         )}

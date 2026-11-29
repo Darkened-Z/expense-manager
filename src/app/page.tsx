@@ -432,20 +432,13 @@ export default function Home() {
       }
     }, 5000);
 
-    // Auto-lock when tab is closed, switched, or backgrounded
+    // Re-check timed inactivity lock when returning to the tab
     const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
       const s = StorageService.getSettings();
       if (!s.isLockEnabled || !s.passcodeHash) return;
-
-      if (document.visibilityState === 'hidden') {
-        if (s.autoLockMinutes === 0) {
-          StorageService.setSessionLocked(true);
-          setIsLocked(true);
-        }
-      } else if (document.visibilityState === 'visible') {
-        if (StorageService.isSessionLocked()) {
-          setIsLocked(true);
-        }
+      if (StorageService.isSessionLocked()) {
+        setIsLocked(true);
       }
     };
 
