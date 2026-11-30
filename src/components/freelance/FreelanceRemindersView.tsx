@@ -73,8 +73,61 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
   onUpdateReminder,
 }) => {
   const isPayablesMode = mode === 'payables';
-  const [filterTab, setFilterTab] = useState<'this_month' | 'urgent' | 'upcoming' | 'collected' | 'all'>('this_month');
-  const [progressScope, setProgressScope] = useState<'overall' | 'this_month'>('overall');
+
+  // Local calendar date formatting (avoids UTC shift at midnight)
+  const formatLocalYMD = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const today = new Date();
+  const todayStr = formatLocalYMD(today);
+  const endOfCurrentMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const endOfCurrentMonthStr = formatLocalYMD(endOfCurrentMonth);
+  const currentMonthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+  const nextMonthDate = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+  const nextMonthPrefix = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const currentMonthLabel = monthNamesShort[today.getMonth()];
+  const nextMonthLabel = monthNamesShort[nextMonthDate.getMonth()];
+
+  // Filter base reminders for this tab mode
+  const baseReminders = reminders.filter((r) =>
+    isPayablesMode ? r.type === 'payable' : r.type !== 'payable'
+  );
+
+  // Active reminders partitioned by current cycle (this month + overdue), next month cycle, and all future months
+  const thisMonthActive = baseReminders.filter(
+    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr
+  );
+  const nextMonthActive = baseReminders.filter(
+    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix)
+  );
+  const futureActive = baseReminders.filter(
+    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr
+  );
+
+  const settledList = baseReminders.filter((r) => r.status === 'collected');
+
+  // Settled items stay grouped with their billing cycle (dueDate month), so collecting next month's
+  // payment early stays counted inside that month's batch instead of splitting into a separate bucket.
+  const thisMonthSettledList = settledList.filter(
+    (r) =>
+      r.dueDate <= endOfCurrentMonthStr &&
+      (r.dueDate.startsWith(currentMonthPrefix) || Boolean(r.collectedAt && r.collectedAt.startsWith(currentMonthPrefix)))
+  );
+  const nextMonthSettledList = settledList.filter((r) => r.dueDate.startsWith(nextMonthPrefix));
+
+  const defaultToNextMonth =
+    thisMonthActive.length === 0 &&
+    thisMonthSettledList.length === 0 &&
+    (nextMonthActive.length > 0 || nextMonthSettledList.length > 0);
+
+  const [filterTab, setFilterTab] = useState<'this_month' | 'next_month' | 'urgent' | 'upcoming' | 'collected' | 'all'>(
+    defaultToNextMonth ? 'next_month' : 'this_month'
+  );
+  const [progressScope, setProgressScope] = useState<'overall' | 'this_month' | 'next_month'>(
+    defaultToNextMonth ? 'next_month' : 'this_month'
+  );
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedReminderDetails, setSelectedReminderDetails] = useState<PaymentReminder | null>(null);
   const [collectingReminder, setCollectingReminder] = useState<PaymentReminder | null>(null);
@@ -107,66 +160,61 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
     if (onClearInitialCollectId) onClearInitialCollectId();
   }, [initialCollectId, reminders, onClearInitialCollectId]);
 
-  // Month date boundaries
-  const today = new Date();
-  const todayStr = today.toISOString().split('T')[0];
-  const endOfCurrentMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  const endOfCurrentMonthStr = endOfCurrentMonth.toISOString().split('T')[0];
-
-  // Filter base reminders for this tab mode
-  const baseReminders = reminders.filter((r) =>
-    isPayablesMode ? r.type === 'payable' : r.type !== 'payable'
-  );
-
-  // Active reminders partitioned by current cycle (this month + overdue) vs future months
-  const thisMonthActive = baseReminders.filter(
-    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr
-  );
-  const futureActive = baseReminders.filter(
-    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr
-  );
-
   // Compute metrics for this specific tab mode
   const totalPendingThisMonth = thisMonthActive.reduce((sum, r) => sum + r.amount, 0);
+  const totalPendingNextMonth = nextMonthActive.reduce((sum, r) => sum + r.amount, 0);
   const totalPendingFuture = futureActive.reduce((sum, r) => sum + r.amount, 0);
 
-  const totalSettled = baseReminders
-    .filter((r) => r.status === 'collected')
-    .reduce((sum, r) => sum + r.amount, 0);
+  const totalSettled = settledList.reduce((sum, r) => sum + r.amount, 0);
 
   const overdueList = baseReminders.filter((r) => r.status === 'overdue');
   const dueTodayList = baseReminders.filter((r) => r.status === 'due_today');
   const urgentCount = overdueList.length + dueTodayList.length;
 
-  const settledList = baseReminders.filter((r) => r.status === 'collected');
   const settledCount = settledList.length;
 
   // Progress bar stats (Total vs Given/Taken vs Left, with amounts and percentages)
-  const currentMonthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const thisMonthSettledList = settledList.filter(
-    (r) => r.dueDate.startsWith(currentMonthPrefix) || (r.collectedAt && r.collectedAt.startsWith(currentMonthPrefix))
-  );
   const settledThisMonth = thisMonthSettledList.reduce((sum, r) => sum + r.amount, 0);
+  const settledNextMonth = nextMonthSettledList.reduce((sum, r) => sum + r.amount, 0);
 
-  const progressGivenOrTaken = progressScope === 'this_month' ? settledThisMonth : totalSettled;
+  const progressGivenOrTaken =
+    progressScope === 'this_month'
+      ? settledThisMonth
+      : progressScope === 'next_month'
+      ? settledNextMonth
+      : totalSettled;
   const progressLeft =
-    progressScope === 'this_month' ? totalPendingThisMonth : totalPendingThisMonth + totalPendingFuture;
+    progressScope === 'this_month'
+      ? totalPendingThisMonth
+      : progressScope === 'next_month'
+      ? totalPendingNextMonth
+      : totalPendingThisMonth + totalPendingFuture;
   const progressTotal = progressGivenOrTaken + progressLeft;
 
   const progressSettledPct = progressTotal > 0 ? (progressGivenOrTaken / progressTotal) * 100 : 0;
   const progressLeftPct = progressTotal > 0 ? Math.max(0, 100 - progressSettledPct) : 0;
 
   const activeScopeItems =
-    progressScope === 'this_month' ? thisMonthActive : [...thisMonthActive, ...futureActive];
+    progressScope === 'this_month'
+      ? thisMonthActive
+      : progressScope === 'next_month'
+      ? nextMonthActive
+      : [...thisMonthActive, ...futureActive];
   const hasVariableInScope = activeScopeItems.some(
     (r) => r.amountType === 'variable' || (r.amountType === 'hybrid' && (r.variableAmount || 0) === 0)
   );
-  const progressSettledCount = progressScope === 'this_month' ? thisMonthSettledList.length : settledCount;
+  const progressSettledCount =
+    progressScope === 'this_month'
+      ? thisMonthSettledList.length
+      : progressScope === 'next_month'
+      ? nextMonthSettledList.length
+      : settledCount;
   const progressLeftCount = activeScopeItems.length;
 
   // Filter list by selected tab
   const filteredList = baseReminders.filter((r) => {
     if (filterTab === 'this_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr;
+    if (filterTab === 'next_month') return r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix);
     if (filterTab === 'urgent') return r.status === 'overdue' || r.status === 'due_today';
     if (filterTab === 'upcoming') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr;
     if (filterTab === 'collected') return r.status === 'collected';
@@ -445,8 +493,26 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
             </p>
           </div>
 
-          {/* Scope Toggle: Overall vs This Month */}
+          {/* Scope Toggle: This Month vs Next Month vs Overall */}
           <div className="inline-flex items-center gap-1 bg-[#181b23] p-1 rounded-none border border-[#2c303d] text-[11px] self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setProgressScope('this_month')}
+              className={`px-2.5 py-1 rounded-none transition-colors cursor-pointer ${
+                progressScope === 'this_month' ? 'bg-[#20232e] text-white font-semibold' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              This Month ({currentMonthLabel})
+            </button>
+            <button
+              type="button"
+              onClick={() => setProgressScope('next_month')}
+              className={`px-2.5 py-1 rounded-none transition-colors cursor-pointer ${
+                progressScope === 'next_month' ? 'bg-[#20232e] text-white font-semibold' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Next Month ({nextMonthLabel})
+            </button>
             <button
               type="button"
               onClick={() => setProgressScope('overall')}
@@ -455,15 +521,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
               }`}
             >
               Overall
-            </button>
-            <button
-              type="button"
-              onClick={() => setProgressScope('this_month')}
-              className={`px-2.5 py-1 rounded-none transition-colors cursor-pointer ${
-                progressScope === 'this_month' ? 'bg-[#20232e] text-white font-semibold' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              This Month
             </button>
           </div>
         </div>
@@ -570,7 +627,15 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 filterTab === 'this_month' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {isPayablesMode ? `To Pay (This Month) (${thisMonthActive.length})` : `To Collect (This Month) (${thisMonthActive.length})`}
+              {isPayablesMode ? `To Pay (${currentMonthLabel}) (${thisMonthActive.length})` : `To Collect (${currentMonthLabel}) (${thisMonthActive.length})`}
+            </button>
+            <button
+              onClick={() => setFilterTab('next_month')}
+              className={`px-3 py-1.5 rounded-none transition-colors whitespace-nowrap cursor-pointer ${
+                filterTab === 'next_month' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              {`Next Month (${nextMonthLabel}) (${nextMonthActive.length + nextMonthSettledList.length})`}
             </button>
             <button
               onClick={() => setFilterTab('urgent')}
