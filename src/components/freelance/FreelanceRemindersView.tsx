@@ -86,21 +86,28 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
 
   const nextMonthDate = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const nextMonthPrefix = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const endOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+  const endOfNextMonthStr = formatLocalYMD(endOfNextMonth);
+  const afterNextMonthDate = new Date(today.getFullYear(), today.getMonth() + 2, 1);
   const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const currentMonthLabel = monthNamesShort[today.getMonth()];
   const nextMonthLabel = monthNamesShort[nextMonthDate.getMonth()];
+  const afterNextMonthLabel = monthNamesShort[afterNextMonthDate.getMonth()];
 
   // Filter base reminders for this tab mode
   const baseReminders = reminders.filter((r) =>
     isPayablesMode ? r.type === 'payable' : r.type !== 'payable'
   );
 
-  // Active reminders partitioned by current cycle (this month + overdue), next month cycle, and all future months
+  // Active reminders partitioned cleanly: current month (+ overdue), next month, and future cycles beyond next month
   const thisMonthActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr
   );
   const nextMonthActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix)
+  );
+  const beyondNextMonthActive = baseReminders.filter(
+    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfNextMonthStr
   );
   const futureActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr
@@ -211,15 +218,23 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
       : settledCount;
   const progressLeftCount = activeScopeItems.length;
 
-  // Filter list by selected tab
-  const filteredList = baseReminders.filter((r) => {
-    if (filterTab === 'this_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr;
-    if (filterTab === 'next_month') return r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix);
-    if (filterTab === 'urgent') return r.status === 'overdue' || r.status === 'due_today';
-    if (filterTab === 'upcoming') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr;
-    if (filterTab === 'collected') return r.status === 'collected';
-    return true;
-  });
+  // Filter and sort list cleanly: active due soonest first, settled newest first
+  const filteredList = baseReminders
+    .filter((r) => {
+      if (filterTab === 'this_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr;
+      if (filterTab === 'next_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix);
+      if (filterTab === 'urgent') return r.status === 'overdue' || r.status === 'due_today';
+      if (filterTab === 'upcoming') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfNextMonthStr;
+      if (filterTab === 'collected') return r.status === 'collected';
+      return true;
+    })
+    .sort((a, b) => {
+      const aDone = a.status === 'collected' || a.status === 'ended';
+      const bDone = b.status === 'collected' || b.status === 'ended';
+      if (aDone !== bDone) return aDone ? 1 : -1;
+      if (!aDone) return a.dueDate.localeCompare(b.dueDate);
+      return (b.collectedAt || b.dueDate).localeCompare(a.collectedAt || a.dueDate);
+    });
 
   // Calculate day difference for label
   const getDueLabel = (rem: PaymentReminder) => {
@@ -635,7 +650,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 filterTab === 'next_month' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {`Next Month (${nextMonthLabel}) (${nextMonthActive.length + nextMonthSettledList.length})`}
+              {`Next Month (${nextMonthLabel}) (${nextMonthActive.length})`}
             </button>
             <button
               onClick={() => setFilterTab('urgent')}
@@ -656,10 +671,10 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 filterTab === 'upcoming' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <span>Upcoming Months</span>
-              {futureActive.length > 0 && (
+              <span>{`Future (${afterNextMonthLabel}+)`}</span>
+              {beyondNextMonthActive.length > 0 && (
                 <span className="font-mono text-[11px] font-semibold text-sky-400">
-                  ({futureActive.length})
+                  ({beyondNextMonthActive.length})
                 </span>
               )}
             </button>
@@ -787,6 +802,15 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                           }`} />
                           {dueInfo.text}
                         </span>
+                        {!isCollected && rem.status !== 'ended' && rem.dueDate > endOfNextMonthStr && (() => {
+                          const [dy, dm] = rem.dueDate.split('-').map(Number);
+                          const cycleLabel = `${monthNamesShort[(dm || 1) - 1]} ${dy}`;
+                          return (
+                            <span className="text-[10px] font-mono font-semibold text-sky-300 bg-[#10202e] border border-sky-800 px-1.5 py-0.5 rounded-none">
+                              Next Cycle: {cycleLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
 
                       <div className="text-xs text-zinc-300 font-medium">{rem.projectTitle}</div>
