@@ -88,6 +88,8 @@ export const Header: React.FC<HeaderProps> = ({
         return { title: 'Cash Receivable', sub: 'Client invoices, milestones & incoming retainers' };
       case 'payables':
         return { title: 'Cash Payable', sub: 'Salaries, rent, utilities & vendor bills' };
+      case 'loans':
+        return { title: 'Loans (Taken & Given)', sub: 'Borrowed funds, lent cash & partial repayments' };
       case 'savings':
         return { title: 'Savings & Goals', sub: 'Dedicated reserve targets & fund allocation' };
       case 'wallets':

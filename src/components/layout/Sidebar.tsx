@@ -16,6 +16,7 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   LogOut,
+  Scale,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -27,6 +28,8 @@ interface SidebarProps {
   overduePayablesCount?: number;
   pendingRemindersCount?: number;
   overdueRemindersCount?: number;
+  activeLoansCount?: number;
+  overdueLoansCount?: number;
   isLockEnabled: boolean;
   onLockApp: () => void;
   accountUsername?: string;
@@ -48,6 +51,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   overduePayablesCount = 0,
   pendingRemindersCount = 0,
   overdueRemindersCount = 0,
+  activeLoansCount = 0,
+  overdueLoansCount = 0,
   isLockEnabled,
   onLockApp,
   accountUsername,
@@ -78,6 +83,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: ArrowDownLeft,
       badge: overduePayablesCount > 0 ? `${overduePayablesCount} overdue` : pendingPayablesCount > 0 ? `${pendingPayablesCount} due` : null,
       badgeType: overduePayablesCount > 0 ? 'danger' : 'warning',
+    },
+    {
+      id: 'loans',
+      label: 'Loans (Taken / Given)',
+      icon: Scale,
+      badge: overdueLoansCount > 0 ? `${overdueLoansCount} overdue` : activeLoansCount > 0 ? `${activeLoansCount} open` : null,
+      badgeType: overdueLoansCount > 0 ? 'danger' : 'warning',
     },
     { id: 'savings', label: 'Savings & Goals', icon: PiggyBank },
     { id: 'wallets', label: 'Wallets & Accounts', icon: Wallet },

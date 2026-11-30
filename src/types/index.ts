@@ -99,6 +99,39 @@ export interface SimpleSaving {
   createdAt: string;
 }
 
+export type LoanDirection = 'taken' | 'given';
+export type LoanStatus = 'active' | 'overdue' | 'settled';
+
+export interface LoanPayment {
+  id: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  walletId?: string;
+  transactionId?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export interface LoanRecord {
+  id: string;
+  direction: LoanDirection;
+  personName: string;
+  personPhone?: string;
+  title: string;
+  principalAmount: number;
+  paidAmount: number;
+  takenOrGivenDate: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD
+  walletId?: string;
+  affectWalletOnCreate?: boolean;
+  initialTransactionId?: string;
+  status: LoanStatus;
+  notes?: string;
+  payments: LoanPayment[];
+  createdAt: string;
+  settledAt?: string;
+}
+
 export interface AppSettings {
   passcodeHash: string | null;
   isLockEnabled: boolean;

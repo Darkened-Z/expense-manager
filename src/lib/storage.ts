@@ -1,4 +1,4 @@
-import { Transaction, PaymentReminder, Category, Wallet, AppSettings, PaymentReminderStatus, SavingsGoal, SimpleSaving } from '@/types';
+import { Transaction, PaymentReminder, Category, Wallet, AppSettings, PaymentReminderStatus, SavingsGoal, SimpleSaving, LoanRecord, LoanStatus, LoanPayment } from '@/types';
 import { DEFAULT_CATEGORIES, DEFAULT_WALLETS, DEFAULT_SETTINGS, INITIAL_REMINDERS, INITIAL_TRANSACTIONS, INITIAL_SAVINGS_GOALS } from './constants';
 import { formatDateDDMMYYYY } from './formatters';
 
@@ -9,6 +9,7 @@ const KEYS = {
   WALLETS: 'expense_manager_wallets_v5',
   SAVINGS: 'expense_manager_savings_v5',
   SIMPLE_SAVINGS: 'expense_manager_simple_savings_v5',
+  LOANS: 'expense_manager_loans_v5',
   SETTINGS: 'expense_manager_settings_v5',
   IS_LOCKED: 'expense_manager_session_locked',
   UNLOCKED_HASH: 'expense_manager_unlocked_hash',
@@ -824,6 +825,193 @@ export const StorageService = {
     this.saveSimpleSavings(savings.filter(s => s.id !== id));
   },
 
+  // --- Loans (Taken / Given) ---
+  computeLoanStatus(loan: Pick<LoanRecord, 'principalAmount' | 'paidAmount' | 'dueDate' | 'status'>): LoanStatus {
+    const remaining = Math.max(0, (loan.principalAmount || 0) - (loan.paidAmount || 0));
+    if (remaining <= 0) return 'settled';
+    if (loan.dueDate) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (loan.dueDate < todayStr) return 'overdue';
+    }
+    return 'active';
+  },
+
+  getLoans(): LoanRecord[] {
+    if (typeof window === 'undefined') return [];
+    const raw = localStorage.getItem(KEYS.LOANS);
+    if (!raw) return [];
+    try {
+      const parsed: LoanRecord[] = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.map((l) => ({
+            ...l,
+            payments: Array.isArray(l.payments) ? l.payments : [],
+            paidAmount: l.paidAmount || 0,
+            status: this.computeLoanStatus(l),
+          }))
+        : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveLoans(loans: LoanRecord[]): void {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem(KEYS.LOANS, JSON.stringify(loans));
+    this.markLocalUpdate();
+  },
+
+  addLoan(data: {
+    direction: 'taken' | 'given';
+    personName: string;
+    personPhone?: string;
+    title: string;
+    principalAmount: number;
+    takenOrGivenDate: string;
+    dueDate?: string;
+    walletId?: string;
+    affectWalletOnCreate?: boolean;
+    notes?: string;
+  }): LoanRecord {
+    const loans = this.getLoans();
+    let initialTxId: string | undefined;
+
+    if (data.affectWalletOnCreate && data.walletId && data.principalAmount > 0) {
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      const tx = this.addTransaction({
+        amount: data.principalAmount,
+        type: data.direction === 'taken' ? 'deposit' : 'expense',
+        title: `${data.direction === 'taken' ? 'Loan Taken' : 'Loan Given'}: ${data.title}`,
+        categoryId: data.direction === 'taken' ? 'cat-deposit' : 'cat-misc',
+        walletId: data.walletId,
+        clientOrPayer: data.personName,
+        date: data.takenOrGivenDate,
+        time: nowTime,
+        notes: data.notes,
+        frequency: 'once',
+      });
+      initialTxId = tx.id;
+    }
+
+    const newLoan: LoanRecord = {
+      id: 'loan-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+      direction: data.direction,
+      personName: data.personName.trim(),
+      personPhone: data.personPhone?.trim() || undefined,
+      title: data.title.trim(),
+      principalAmount: Math.round(data.principalAmount),
+      paidAmount: 0,
+      takenOrGivenDate: data.takenOrGivenDate,
+      dueDate: data.dueDate || undefined,
+      walletId: data.walletId || undefined,
+      affectWalletOnCreate: Boolean(data.affectWalletOnCreate),
+      initialTransactionId: initialTxId,
+      status: this.computeLoanStatus({
+        principalAmount: Math.round(data.principalAmount),
+        paidAmount: 0,
+        dueDate: data.dueDate,
+        status: 'active',
+      }),
+      notes: data.notes?.trim() || undefined,
+      payments: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    this.saveLoans([newLoan, ...loans]);
+    return newLoan;
+  },
+
+  updateLoan(id: string, updates: Partial<LoanRecord>): LoanRecord[] {
+    const loans = this.getLoans();
+    const updated = loans.map((l) => {
+      if (l.id !== id) return l;
+      const merged = { ...l, ...updates };
+      return {
+        ...merged,
+        status: this.computeLoanStatus(merged),
+      };
+    });
+    this.saveLoans(updated);
+    return updated;
+  },
+
+  recordLoanPayment(
+    loanId: string,
+    payment: {
+      amount: number;
+      date: string;
+      walletId?: string;
+      adjustWallet?: boolean;
+      note?: string;
+    }
+  ): { loans: LoanRecord[]; transaction?: Transaction } {
+    const loans = this.getLoans();
+    const target = loans.find((l) => l.id === loanId);
+    if (!target || payment.amount <= 0) {
+      return { loans };
+    }
+
+    const remaining = Math.max(0, target.principalAmount - target.paidAmount);
+    const appliedAmount = Math.min(Math.round(payment.amount), remaining > 0 ? remaining : Math.round(payment.amount));
+
+    let createdTx: Transaction | undefined;
+    if (payment.adjustWallet && payment.walletId && appliedAmount > 0) {
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      // Repaying a loan you took reduces wallet cash (expense).
+      // Receiving repayment on a loan you gave increases wallet cash (deposit).
+      createdTx = this.addTransaction({
+        amount: appliedAmount,
+        type: target.direction === 'taken' ? 'expense' : 'deposit',
+        title: `${target.direction === 'taken' ? 'Loan Repaid' : 'Loan Recovered'}: ${target.personName} (${target.title})`,
+        categoryId: target.direction === 'taken' ? 'cat-misc' : 'cat-deposit',
+        walletId: payment.walletId,
+        clientOrPayer: target.personName,
+        date: payment.date,
+        time: nowTime,
+        notes: payment.note,
+        frequency: 'once',
+      });
+    }
+
+    const paymentEntry: LoanPayment = {
+      id: 'lpay-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+      amount: appliedAmount,
+      date: payment.date,
+      walletId: payment.walletId,
+      transactionId: createdTx?.id,
+      note: payment.note?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextPaid = target.paidAmount + appliedAmount;
+    const nextStatus = this.computeLoanStatus({
+      principalAmount: target.principalAmount,
+      paidAmount: nextPaid,
+      dueDate: target.dueDate,
+      status: target.status,
+    });
+
+    const updated = loans.map((l) =>
+      l.id === loanId
+        ? {
+            ...l,
+            paidAmount: nextPaid,
+            status: nextStatus,
+            settledAt: nextStatus === 'settled' ? new Date().toISOString() : l.settledAt,
+            payments: [paymentEntry, ...(l.payments || [])],
+          }
+        : l
+    );
+
+    this.saveLoans(updated);
+    return { loans: updated, transaction: createdTx };
+  },
+
+  deleteLoan(id: string): void {
+    const loans = this.getLoans();
+    this.saveLoans(loans.filter((l) => l.id !== id));
+  },
+
   // --- Settings & Passcode ---
   getSettings(): AppSettings {
     if (typeof window === 'undefined') return DEFAULT_SETTINGS;
@@ -924,6 +1112,7 @@ export const StorageService = {
       wallets: this.getWallets(),
       savingsGoals: this.getSavingsGoals(),
       simpleSavings: this.getSimpleSavings(),
+      loans: this.getLoans(),
       settings: this.getSettings(),
     };
     return JSON.stringify(data, null, 2);
@@ -980,6 +1169,7 @@ export const StorageService = {
       wallets: this.getWallets(),
       savingsGoals: this.getSavingsGoals(),
       simpleSavings: this.getSimpleSavings(),
+      loans: this.getLoans(),
       settings: this.getSettings(),
       updatedAt: this.getLastUpdateTime(),
     };
@@ -993,6 +1183,7 @@ export const StorageService = {
     if (Array.isArray(cloud.wallets)) localStorage.setItem(KEYS.WALLETS, JSON.stringify(cloud.wallets));
     if (Array.isArray(cloud.savingsGoals)) localStorage.setItem(KEYS.SAVINGS, JSON.stringify(cloud.savingsGoals));
     if (Array.isArray(cloud.simpleSavings)) localStorage.setItem(KEYS.SIMPLE_SAVINGS, JSON.stringify(cloud.simpleSavings));
+    if (Array.isArray(cloud.loans)) localStorage.setItem(KEYS.LOANS, JSON.stringify(cloud.loans));
     if (cloud.settings) localStorage.setItem(KEYS.SETTINGS, JSON.stringify(cloud.settings));
     if (cloud.updatedAt) {
       this.setLastUpdateTime(cloud.updatedAt);
@@ -1057,6 +1248,7 @@ export const StorageService = {
     localStorage.setItem(KEYS.WALLETS, JSON.stringify(DEFAULT_WALLETS));
     localStorage.setItem(KEYS.SAVINGS, JSON.stringify(INITIAL_SAVINGS_GOALS));
     localStorage.removeItem(KEYS.SIMPLE_SAVINGS);
+    localStorage.removeItem(KEYS.LOANS);
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
     sessionStorage.removeItem(KEYS.IS_LOCKED);
     sessionStorage.removeItem(KEYS.UNLOCKED_HASH);
@@ -1072,6 +1264,7 @@ export const StorageService = {
     localStorage.setItem(KEYS.WALLETS, JSON.stringify(currentWallets.length > 0 ? currentWallets : DEFAULT_WALLETS));
     localStorage.setItem(KEYS.SAVINGS, JSON.stringify(INITIAL_SAVINGS_GOALS));
     localStorage.removeItem(KEYS.SIMPLE_SAVINGS);
+    localStorage.removeItem(KEYS.LOANS);
     this.markLocalUpdate();
   },
 
@@ -1089,6 +1282,7 @@ export const StorageService = {
       (snap.transactions?.length || 0) > 0 ||
       (snap.reminders?.length || 0) > 0 ||
       (snap.simpleSavings?.length || 0) > 0 ||
+      (snap.loans?.length || 0) > 0 ||
       (snap.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
       Boolean(snap.settings?.passcodeHash)
     );
@@ -1102,6 +1296,7 @@ export const StorageService = {
     localStorage.setItem(KEYS.WALLETS, JSON.stringify(DEFAULT_WALLETS));
     localStorage.setItem(KEYS.SAVINGS, JSON.stringify(INITIAL_SAVINGS_GOALS));
     localStorage.removeItem(KEYS.SIMPLE_SAVINGS);
+    localStorage.removeItem(KEYS.LOANS);
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
     localStorage.removeItem(KEYS.LAST_UPDATE);
     localStorage.removeItem(KEYS.LAST_SYNC);

@@ -11,6 +11,7 @@ import { BudgetAlertsBanner } from '@/components/dashboard/BudgetAlertsBanner';
 import { TransactionsLedger } from '@/components/transactions/TransactionsLedger';
 import { FreelanceRemindersView } from '@/components/freelance/FreelanceRemindersView';
 import { SavingsView } from '@/components/views/SavingsView';
+import { LoansView } from '@/components/views/LoansView';
 import { WalletsView } from '@/components/views/WalletsView';
 import { CategoriesView } from '@/components/views/CategoriesView';
 import { InsightsView } from '@/components/views/InsightsView';
@@ -19,6 +20,7 @@ import { PasscodeLockModal } from '@/components/auth/PasscodeLockModal';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { AddTransactionModal } from '@/components/modals/AddTransactionModal';
 import { AddReminderModal } from '@/components/modals/AddReminderModal';
+import { AddLoanModal } from '@/components/modals/AddLoanModal';
 import { TransferModal } from '@/components/modals/TransferModal';
 import { MobileSpeedDialFAB } from '@/components/layout/MobileSpeedDialFAB';
 import { StorageService } from '@/lib/storage';
@@ -33,7 +35,7 @@ import {
   clearAuthSession,
 } from '@/lib/auth';
 import { getSupabaseConfig } from '@/lib/supabase';
-import { Transaction, PaymentReminder, Category, Wallet, AppSettings, TransactionType, SavingsGoal, ReminderType, SimpleSaving } from '@/types';
+import { Transaction, PaymentReminder, Category, Wallet, AppSettings, TransactionType, SavingsGoal, ReminderType, SimpleSaving, LoanRecord, LoanDirection } from '@/types';
 import {
   isSupabaseConfigured,
   pushToSupabase,
@@ -52,6 +54,7 @@ export default function Home() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [simpleSavings, setSimpleSavings] = useState<SimpleSaving[]>([]);
+  const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
 
   // App UI state
@@ -90,6 +93,9 @@ export default function Home() {
   const [addReminderType, setAddReminderType] = useState<ReminderType>('receivable');
   const [editingReminder, setEditingReminder] = useState<PaymentReminder | null>(null);
   const [preselectedCollectId, setPreselectedCollectId] = useState<string | null>(null);
+  const [showAddLoanModal, setShowAddLoanModal] = useState<boolean>(false);
+  const [addLoanDirection, setAddLoanDirection] = useState<LoanDirection>('taken');
+  const [editingLoan, setEditingLoan] = useState<LoanRecord | null>(null);
 
   // Helper function to push local data to both server /api/sync and Supabase
   const pushAllSync = async (snapshot: any, vaultOverride?: string) => {
@@ -116,6 +122,7 @@ export default function Home() {
     setWallets(StorageService.getWallets());
     setSavingsGoals(StorageService.getSavingsGoals());
     setSimpleSavings(StorageService.getSimpleSavings());
+    setLoans(StorageService.getLoans());
     const freshSettings = StorageService.getSettings();
     setSettings(freshSettings);
     if (freshSettings.isLockEnabled && freshSettings.passcodeHash) {
@@ -276,6 +283,7 @@ export default function Home() {
         (localSnapshot.transactions?.length || 0) > 0 ||
         (localSnapshot.reminders?.length || 0) > 0 ||
         (localSnapshot.simpleSavings?.length || 0) > 0 ||
+        (localSnapshot.loans?.length || 0) > 0 ||
         (localSnapshot.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
         Boolean(localSnapshot.settings?.passcodeHash);
 
@@ -308,6 +316,7 @@ export default function Home() {
         (remotePayload.transactions?.length || 0) > 0 ||
         (remotePayload.reminders?.length || 0) > 0 ||
         (remotePayload.simpleSavings?.length || 0) > 0 ||
+        (remotePayload.loans?.length || 0) > 0 ||
         (remotePayload.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
         Boolean(remotePayload.settings?.passcodeHash)
       );
@@ -493,7 +502,7 @@ export default function Home() {
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [transactions, reminders, categories, wallets, savingsGoals, simpleSavings, settings, authUser]);
+  }, [transactions, reminders, categories, wallets, savingsGoals, simpleSavings, loans, settings, authUser]);
 
   const playChime = () => {
     if (!settings?.enableAudioChime || typeof window === 'undefined') return;
@@ -856,6 +865,35 @@ export default function Home() {
     setSimpleSavings(StorageService.getSimpleSavings());
   };
 
+  const handleAddLoan = (loanData: Parameters<typeof StorageService.addLoan>[0]) => {
+    StorageService.addLoan(loanData);
+    setLoans(StorageService.getLoans());
+    setTransactions(StorageService.getTransactions());
+    setWallets(StorageService.getWallets());
+    playChime();
+  };
+
+  const handleUpdateLoan = (id: string, updates: Partial<LoanRecord>) => {
+    StorageService.updateLoan(id, updates);
+    setLoans(StorageService.getLoans());
+  };
+
+  const handleDeleteLoan = (id: string) => {
+    StorageService.deleteLoan(id);
+    setLoans(StorageService.getLoans());
+  };
+
+  const handleRecordLoanPayment = (
+    loanId: string,
+    payment: Parameters<typeof StorageService.recordLoanPayment>[1]
+  ) => {
+    StorageService.recordLoanPayment(loanId, payment);
+    setLoans(StorageService.getLoans());
+    setTransactions(StorageService.getTransactions());
+    setWallets(StorageService.getWallets());
+    playChime();
+  };
+
   const handleUpdateSettings = async (updates: Partial<AppSettings>) => {
     const updated = { ...settings, ...updates };
     StorageService.saveSettings(updated);
@@ -991,6 +1029,9 @@ export default function Home() {
   const overduePayablesCount = reminders.filter((r) => r.type === 'payable' && r.status === 'overdue').length;
   const pendingPayablesCount = reminders.filter((r) => r.type === 'payable' && r.status === 'due_today').length;
 
+  const activeLoansCount = loans.filter((l) => l.status !== 'settled').length;
+  const overdueLoansCount = loans.filter((l) => l.status === 'overdue').length;
+
   return (
     <div className="flex h-screen h-[100dvh] bg-[#090a0d] text-zinc-100 font-sans w-full max-w-full overflow-hidden">
       {/* Set Passcode Modal */}
@@ -1014,6 +1055,8 @@ export default function Home() {
         overduePayablesCount={overduePayablesCount}
         pendingRemindersCount={pendingReceivablesCount}
         overdueRemindersCount={overdueReceivablesCount}
+        activeLoansCount={activeLoansCount}
+        overdueLoansCount={overdueLoansCount}
         isLockEnabled={settings.isLockEnabled}
         onLockApp={() => {
           setIsLocked(true);
@@ -1223,6 +1266,30 @@ export default function Home() {
             </div>
           )}
 
+          {/* TAB: LOANS (TAKEN / GIVEN) */}
+          {currentTab === 'loans' && (
+            <div className="animate-in fade-in duration-200">
+              <LoansView
+                loans={loans}
+                wallets={wallets}
+                currencySymbol={settings.currencySymbol}
+                settings={settings}
+                onOpenAddLoan={(direction) => {
+                  setEditingLoan(null);
+                  setAddLoanDirection(direction);
+                  setShowAddLoanModal(true);
+                }}
+                onEditLoan={(loan) => {
+                  setEditingLoan(loan);
+                  setAddLoanDirection(loan.direction);
+                  setShowAddLoanModal(true);
+                }}
+                onDeleteLoan={handleDeleteLoan}
+                onRecordPayment={handleRecordLoanPayment}
+              />
+            </div>
+          )}
+
           {/* TAB: SAVINGS & GOALS */}
           {currentTab === 'savings' && (
             <div className="animate-in fade-in duration-200">
@@ -1357,6 +1424,23 @@ export default function Home() {
           currencySymbol={settings.currencySymbol}
           onClose={() => setShowTransferModal(false)}
           onSubmit={handleTransfer}
+        />
+      )}
+
+      {/* Add / Edit Loan Modal */}
+      {showAddLoanModal && (
+        <AddLoanModal
+          isOpen={true}
+          initialDirection={addLoanDirection}
+          loanToEdit={editingLoan}
+          wallets={wallets}
+          currencySymbol={settings.currencySymbol}
+          onClose={() => {
+            setShowAddLoanModal(false);
+            setEditingLoan(null);
+          }}
+          onSubmit={handleAddLoan}
+          onUpdate={handleUpdateLoan}
         />
       )}
 

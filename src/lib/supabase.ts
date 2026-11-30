@@ -123,6 +123,7 @@ export interface SyncPayload {
   wallets: any[];
   savingsGoals: any[];
   simpleSavings: any[];
+  loans?: any[];
   settings: any;
   updatedAt: string;
 }
