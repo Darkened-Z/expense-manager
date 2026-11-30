@@ -37,6 +37,7 @@ interface CategoriesViewProps {
   onAddCategory: (cat: Omit<Category, 'id'>) => void;
   onDeleteCategory: (id: string) => void;
   onUpdateCategory?: (id: string, updates: Partial<Category>) => void;
+  onEditTransaction?: (tx: Transaction) => void;
 }
 
 export const CategoriesView: React.FC<CategoriesViewProps> = ({
@@ -46,6 +47,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   onAddCategory,
   onDeleteCategory,
   onUpdateCategory,
+  onEditTransaction,
 }) => {
   const [activeTab, setActiveTab] = useState<'expense' | 'income'>('expense');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -657,17 +659,32 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="text-right flex-shrink-0">
-                          <div
-                            className={`text-xs font-mono font-bold ${
-                              isCredit ? 'text-emerald-400' : 'text-zinc-200'
-                            }`}
-                          >
-                            {isCredit ? '+' : '-'}{currencySymbol}{formatCash(tx.amount)}
+                        <div className="flex items-center gap-2.5 flex-shrink-0">
+                          <div className="text-right">
+                            <div
+                              className={`text-xs font-mono font-bold ${
+                                isCredit ? 'text-emerald-400' : 'text-zinc-200'
+                              }`}
+                            >
+                              {isCredit ? '+' : '-'}{currencySymbol}{formatCash(tx.amount)}
+                            </div>
+                            <div className="text-[10px] font-mono text-zinc-500 uppercase">
+                              {tx.type.replace('_', ' ')}
+                            </div>
                           </div>
-                          <div className="text-[10px] font-mono text-zinc-500 uppercase">
-                            {tx.type.replace('_', ' ')}
-                          </div>
+                          {onEditTransaction && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedCategoryDetails(null);
+                                onEditTransaction(tx);
+                              }}
+                              className="p-1.5 bg-[#16181f] hover:bg-[#20232e] text-zinc-400 hover:text-white border border-[#2c303d] rounded-none transition-colors cursor-pointer"
+                              title="Edit transaction"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );

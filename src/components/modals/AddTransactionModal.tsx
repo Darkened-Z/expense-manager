@@ -36,6 +36,7 @@ interface AddTransactionModalProps {
     attachmentUrl?: string;
   }) => void;
   onUpdate?: (id: string, updates: Partial<Transaction>) => void;
+  onDelete?: (id: string) => void;
   onAddCategory?: (cat: Omit<Category, 'id'>) => Category;
 }
 
@@ -49,6 +50,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   onClose,
   onSubmit,
   onUpdate,
+  onDelete,
   onAddCategory,
 }) => {
   const [type, setType] = useState<TransactionType>(initialType);
@@ -61,6 +63,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [showAddCategoryInline, setShowAddCategoryInline] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [walletId, setWalletId] = useState<string>('');
+  const [toWalletId, setToWalletId] = useState<string>('');
   const [date, setDate] = useState<string>('');
   const [time, setTime] = useState<string>('');
   const [token, setToken] = useState<string>('PKR');
@@ -110,6 +113,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         setClientOrPayer(transactionToEdit.clientOrPayer || '');
         setCategoryId(transactionToEdit.categoryId || '');
         setWalletId(transactionToEdit.walletId || wallets[0]?.id || '');
+        setToWalletId(transactionToEdit.toWalletId || wallets[1]?.id || wallets[0]?.id || '');
         setDate(transactionToEdit.date || new Date().toISOString().split('T')[0]);
         setTime(transactionToEdit.time || new Date().toTimeString().slice(0, 5));
         setToken(transactionToEdit.token || 'PKR');
@@ -142,10 +146,12 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           : categories.filter((c) => c.type === initialType && c.id !== 'cat-deposit');
         setCategoryId(suitableCats[0]?.id || categories[0]?.id || '');
         setWalletId(wallets[0]?.id || '');
+        setToWalletId(wallets[1]?.id || wallets[0]?.id || '');
         setToken(wallets[0]?.currency || 'PKR');
       }
     }
-  }, [isOpen, initialType, transactionToEdit, categories, wallets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialType, transactionToEdit?.id]);
 
   if (!isOpen) return null;
 
@@ -167,12 +173,16 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       setError('Please enter a title or description');
       return;
     }
-    if (!categoryId) {
+    if (type !== 'transfer' && !categoryId) {
       setError('Please select a category');
       return;
     }
     if (!walletId) {
       setError('Please select a wallet / payment account');
+      return;
+    }
+    if (type === 'transfer' && (!toWalletId || toWalletId === walletId)) {
+      setError('Please select a different destination wallet');
       return;
     }
 
@@ -182,8 +192,9 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         type,
         title: title.trim(),
         clientOrPayer: clientOrPayer.trim() || undefined,
-        categoryId,
+        categoryId: type === 'transfer' ? 'cat-transfer' : categoryId,
         walletId,
+        toWalletId: type === 'transfer' ? toWalletId : undefined,
         date,
         time,
         token,
@@ -218,11 +229,16 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     onClose();
   };
 
-  const filteredCategories = type === 'deposit'
+  const baseFilteredCategories = type === 'deposit'
     ? categories.filter((c) => c.id === 'cat-deposit' || c.type === 'income')
     : type === 'expense'
     ? categories.filter((c) => c.type === 'expense' && c.id !== 'cat-transfer')
     : categories.filter((c) => c.type === 'income' && c.id !== 'cat-deposit');
+
+  const filteredCategories =
+    categoryId && !baseFilteredCategories.some((c) => c.id === categoryId)
+      ? [...baseFilteredCategories, ...categories.filter((c) => c.id === categoryId)]
+      : baseFilteredCategories;
 
   const handleQuickAddCategory = () => {
     if (!newCategoryName.trim()) return;
@@ -496,6 +512,22 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
 
           {/* Category & Wallet Dropdowns */}
           <div className="grid grid-cols-2 gap-3">
+            {type === 'transfer' ? (
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">To Wallet</label>
+                <select
+                  value={toWalletId}
+                  onChange={(e) => setToWalletId(e.target.value)}
+                  className="w-full bg-[#171922] text-white text-xs px-3 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+                >
+                  {wallets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.symbol}{formatCash(w.balance)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-[11px] font-medium text-zinc-400">
@@ -574,9 +606,12 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                 </div>
               )}
             </div>
+            )}
 
             <div>
-              <label className="block text-[11px] font-medium text-zinc-400 mb-1">Wallet / Channel</label>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                {type === 'transfer' ? 'From Wallet' : 'Wallet / Channel'}
+              </label>
               <select
                 value={walletId}
                 onChange={(e) => {
@@ -683,26 +718,46 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           {error && <div className="text-rose-400 text-xs font-medium">{error}</div>}
 
           {/* Buttons */}
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#22252f]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-none text-xs font-medium text-zinc-400 hover:text-white bg-[#16181f] hover:bg-[#20232e] transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-none text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-white transition-colors cursor-pointer"
-            >
-              {transactionToEdit
-                ? 'Save Changes'
-                : type === 'expense'
-                ? 'Save Expense'
-                : type === 'income'
-                ? 'Save Income'
-                : 'Save Added Money'}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#22252f]">
+            {transactionToEdit && onDelete ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm(`Delete "${transactionToEdit.title}"?`)) {
+                    onDelete(transactionToEdit.id);
+                    onClose();
+                  }
+                }}
+                className="px-3.5 py-2 rounded-none text-xs font-medium text-rose-300 hover:text-white bg-[#261116] hover:bg-[#38161e] border border-rose-800 flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-none text-xs font-medium text-zinc-400 hover:text-white bg-[#16181f] hover:bg-[#20232e] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-none text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-white transition-colors cursor-pointer"
+              >
+                {transactionToEdit
+                  ? 'Save Changes'
+                  : type === 'expense'
+                  ? 'Save Expense'
+                  : type === 'income'
+                  ? 'Save Income'
+                  : 'Save Added Money'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

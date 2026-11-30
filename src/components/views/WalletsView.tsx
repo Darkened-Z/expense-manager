@@ -34,6 +34,7 @@ interface WalletsViewProps {
   onUpdateWallet?: (id: string, updates: Partial<Wallet>) => void;
   onDeleteWallet?: (walletId: string) => { success: boolean; error?: string } | void;
   onOpenTransfer?: () => void;
+  onEditTransaction?: (tx: Transaction) => void;
 }
 
 export const WalletsView: React.FC<WalletsViewProps> = ({
@@ -45,6 +46,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
   onUpdateWallet,
   onDeleteWallet,
   onOpenTransfer,
+  onEditTransaction,
 }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedWalletDetails, setSelectedWalletDetails] = useState<Wallet | null>(null);
@@ -769,17 +771,32 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="text-right flex-shrink-0">
-                          <div
-                            className={`text-xs font-mono font-bold ${
-                              isCredit ? 'text-emerald-400' : 'text-zinc-200'
-                            }`}
-                          >
-                            {isCredit ? '+' : '-'}{selectedWalletDetails.symbol}{formatCash(tx.amount)}
+                        <div className="flex items-center gap-2.5 flex-shrink-0">
+                          <div className="text-right">
+                            <div
+                              className={`text-xs font-mono font-bold ${
+                                isCredit ? 'text-emerald-400' : 'text-zinc-200'
+                              }`}
+                            >
+                              {isCredit ? '+' : '-'}{selectedWalletDetails.symbol}{formatCash(tx.amount)}
+                            </div>
+                            <div className="text-[10px] font-mono text-zinc-500 uppercase">
+                              {tx.type}
+                            </div>
                           </div>
-                          <div className="text-[10px] font-mono text-zinc-500 uppercase">
-                            {tx.type}
-                          </div>
+                          {onEditTransaction && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedWalletDetails(null);
+                                onEditTransaction(tx);
+                              }}
+                              className="p-1.5 bg-[#16181f] hover:bg-[#20232e] text-zinc-400 hover:text-white border border-[#2c303d] rounded-none transition-colors cursor-pointer"
+                              title="Edit transaction"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );

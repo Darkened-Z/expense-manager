@@ -456,7 +456,7 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                               e.stopPropagation();
                               onEditTransaction(tx);
                             }}
-                            className="opacity-0 group-hover:opacity-100 p-1.5 text-zinc-400 hover:text-white hover:bg-[#20232e] rounded-none transition-all cursor-pointer"
+                            className="p-1.5 text-zinc-400 hover:text-white hover:bg-[#20232e] border border-transparent hover:border-[#2c303d] rounded-none transition-colors cursor-pointer"
                             title="Edit transaction"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -467,7 +467,7 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                             e.stopPropagation();
                             onDeleteTransaction(tx.id);
                           }}
-                          className="opacity-0 group-hover:opacity-100 p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-[#261116] rounded-none transition-all cursor-pointer"
+                          className="p-1.5 text-zinc-500 hover:text-rose-400 hover:bg-[#261116] border border-transparent hover:border-rose-800 rounded-none transition-colors cursor-pointer"
                           title="Delete transaction"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

@@ -1321,6 +1321,10 @@ export default function Home() {
                 onUpdateWallet={handleUpdateWallet}
                 onDeleteWallet={handleDeleteWallet}
                 onOpenTransfer={() => setShowTransferModal(true)}
+                onEditTransaction={(tx) => {
+                  setEditingTransaction(tx);
+                  setAddTxModalType(tx.type);
+                }}
               />
             </div>
           )}
@@ -1335,6 +1339,10 @@ export default function Home() {
                 onAddCategory={handleAddCategory}
                 onDeleteCategory={handleDeleteCategory}
                 onUpdateCategory={handleUpdateCategory}
+                onEditTransaction={(tx) => {
+                  setEditingTransaction(tx);
+                  setAddTxModalType(tx.type);
+                }}
               />
             </div>
           )}
@@ -1395,6 +1403,7 @@ export default function Home() {
           }}
           onSubmit={handleAddTransaction}
           onUpdate={handleUpdateTransaction}
+          onDelete={handleDeleteTransaction}
           onAddCategory={handleAddCategory}
         />
       )}
