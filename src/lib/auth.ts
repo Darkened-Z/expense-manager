@@ -67,14 +67,46 @@ export async function authenticateAccount(
   username: string,
   password: string
 ): Promise<{ success: boolean; user?: { username: string; vaultId: string }; error?: string }> {
+  return postAuth({ action, username, password });
+}
+
+export async function changeAccountPassword(
+  username: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  return postAuth({ action: 'change_password', username, password: currentPassword, newPassword });
+}
+
+export async function changeAccountPasswordWithPin(
+  username: string,
+  pin: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  return postAuth({ action: 'change_password', username, pin, newPassword });
+}
+
+export async function resetAccountPassword(
+  username: string,
+  pin: string,
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  return postAuth({ action: 'reset_password', username, pin, newPassword });
+}
+
+async function postAuth(payload: Record<string, string>): Promise<{
+  success: boolean;
+  user?: { username: string; vaultId: string };
+  error?: string;
+}> {
   try {
     const res = await fetch('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, username, password }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok || !data.success || !data.user) {
+    if (!res.ok || !data.success) {
       return {
         success: false,
         error: data?.error || 'Authentication failed.',

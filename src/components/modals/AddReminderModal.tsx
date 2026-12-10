@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Clock, Calendar, DollarSign, User, FileText, Bell, ArrowUpRight, ArrowDownLeft, AlertTriangle, Pencil, Repeat } from 'lucide-react';
 import { Category, ReminderType, PaymentReminder, ReminderAmountType } from '@/types';
-import { formatDateDDMMYYYY } from '@/lib/formatters';
+import { formatDateDDMMYYYY, formatCash } from '@/lib/formatters';
 import { SUPPORTED_CURRENCIES, getDefaultRate, getCurrencySymbol } from '@/lib/currencies';
 import { DateInputDDMMYYYY } from '@/components/ui/DateInputDDMMYYYY';
 
@@ -309,6 +309,29 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
             <div className="p-3 rounded-none bg-[#261116] border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {reminderToEdit?.status === 'collected' && (
+            <div className="p-3 rounded-none bg-[#241c0d] border border-amber-800 text-[11px] text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+              <span>
+                {reminderToEdit.frequency === 'monthly' && reminderToEdit.amountType !== 'variable' ? (
+                  <>
+                    This cycle is already settled at{' '}
+                    <strong className="text-white">{currencySymbol}{formatCash(reminderToEdit.amount)}</strong>.
+                    A new amount applies to the <strong className="text-white">next upcoming cycle only</strong> — this
+                    settled entry and its transaction keep the original amount.
+                  </>
+                ) : (
+                  <>
+                    This entry is already settled at{' '}
+                    <strong className="text-white">{currencySymbol}{formatCash(reminderToEdit.amount)}</strong>.
+                    Settled amounts are locked so past totals don&apos;t change. Add a new reminder to record a
+                    different amount.
+                  </>
+                )}
+              </span>
             </div>
           )}
 

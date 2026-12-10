@@ -68,6 +68,7 @@ export interface PaymentReminder {
   status: PaymentReminderStatus;
   frequency?: PaymentFrequency;
   autoRenew?: boolean;
+  seriesId?: string;
   originalAmount?: number;
   originalFixedAmount?: number;
   originalVariableAmount?: number;

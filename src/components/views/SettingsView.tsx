@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { AppSettings } from '@/types';
 import { PageSectionHeader } from '@/components/ui/PageSectionHeader';
-import { authenticateAccount } from '@/lib/auth';
+import { authenticateAccount, changeAccountPassword, changeAccountPasswordWithPin } from '@/lib/auth';
 import { StorageService } from '@/lib/storage';
 import { BiometricService } from '@/lib/biometrics';
 import {
@@ -131,6 +131,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     vaultId?: string;
   } | null>(null);
   const [copiedNewLogin, setCopiedNewLogin] = useState(false);
+
+  // Account password change
+  const [passwordAuthMode, setPasswordAuthMode] = useState<'pin' | 'current'>('pin');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [passwordPin, setPasswordPin] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const pinUnlocked = Boolean(settings.passcodeHash);
+  const effectiveAuthMode: 'pin' | 'current' = pinUnlocked ? passwordAuthMode : 'current';
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accountUsername) return;
+    setPasswordMsg(null);
+
+    if (newPassword.length < 4) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 4 characters.' });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    if (effectiveAuthMode === 'pin' && !/^\d{4}$/.test(passwordPin)) {
+      setPasswordMsg({ type: 'error', text: 'Enter your 4-digit app PIN.' });
+      return;
+    }
+    if (effectiveAuthMode === 'current' && currentPassword.length < 1) {
+      setPasswordMsg({ type: 'error', text: 'Enter your current password.' });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    const res =
+      effectiveAuthMode === 'pin'
+        ? await changeAccountPasswordWithPin(accountUsername, passwordPin, newPassword)
+        : await changeAccountPassword(accountUsername, currentPassword, newPassword);
+    setIsChangingPassword(false);
+
+    if (!res.success) {
+      setPasswordMsg({ type: 'error', text: res.error || 'Could not change password.' });
+      return;
+    }
+
+    setPasswordMsg({
+      type: 'success',
+      text: 'Password updated. Use the new password the next time you sign in.',
+    });
+    setCurrentPassword('');
+    setPasswordPin('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+  };
 
   const handleCreateUserAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -465,6 +521,154 @@ create policy "Allow anon access" on expense_sync
               {accountVaultId === 'main' ? 'Primary Database' : 'Isolated Private Database'}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Change Account Password */}
+      {accountUsername && (
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-6 space-y-4">
+          <div className="flex items-center gap-3 border-b border-[#22252f] pb-4">
+            <div className="p-2.5 rounded-none bg-[#16181f] text-zinc-300 border border-[#22252f]">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">Change Account Password</h3>
+              <p className="text-xs text-zinc-400">
+                {pinUnlocked
+                  ? `Unlock with your 4-digit app PIN to set a new password for @${accountUsername}.`
+                  : `Update the password for @${accountUsername}. Set an app PIN to require one here.`}
+              </p>
+            </div>
+          </div>
+
+          {pinUnlocked ? (
+            <div className="flex items-center gap-1 bg-[#16181f] border border-[#22252f] p-1 w-fit">
+              <button
+                type="button"
+                onClick={() => {
+                  setPasswordAuthMode('pin');
+                  setPasswordMsg(null);
+                }}
+                className={`px-3 py-1.5 text-[11px] font-semibold rounded-none transition-colors ${
+                  effectiveAuthMode === 'pin'
+                    ? 'bg-zinc-100 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Locked by PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPasswordAuthMode('current');
+                  setPasswordMsg(null);
+                }}
+                className={`px-3 py-1.5 text-[11px] font-semibold rounded-none transition-colors ${
+                  effectiveAuthMode === 'current'
+                    ? 'bg-zinc-100 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Current Password
+              </button>
+            </div>
+          ) : (
+            <p className="text-[11px] text-amber-300 bg-[#241c0d] border border-amber-800 p-2.5 rounded-none">
+              No app PIN is set, so this change needs your current password. Set a 4-digit PIN under
+              Security &amp; App Passcode above to lock it.
+            </p>
+          )}
+
+          <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                {effectiveAuthMode === 'pin' ? 'App PIN (4 digits)' : 'Current Password'}
+              </label>
+              {effectiveAuthMode === 'pin' ? (
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoComplete="off"
+                    placeholder="••••"
+                    value={passwordPin}
+                    onChange={(e) => setPasswordPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full h-9 bg-[#161821] text-white text-xs font-mono tracking-[0.4em] pl-9 pr-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+                  />
+                </div>
+              ) : (
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Current password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1">New Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="Min 4 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1">Confirm New Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="Re-enter new password"
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+              />
+            </div>
+
+            <div className="sm:col-span-3 flex items-center justify-between gap-3">
+              <p className="text-[10px] text-zinc-500">
+                {effectiveAuthMode === 'pin'
+                  ? '5 wrong PINs lock this for 15 minutes.'
+                  : 'Your current password is verified on the server.'}
+              </p>
+              <button
+                type="submit"
+                disabled={isChangingPassword}
+                className="h-9 px-4 bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs rounded-none border border-zinc-100 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{isChangingPassword ? 'Updating...' : 'Update Password'}</span>
+              </button>
+            </div>
+          </form>
+
+          {passwordMsg && (
+            <div
+              className={`p-3 rounded-none border text-xs flex items-center gap-2 ${
+                passwordMsg.type === 'success'
+                  ? 'bg-[#0d241b] border-emerald-800 text-emerald-300'
+                  : 'bg-[#261116] border-rose-800 text-rose-300'
+              }`}
+            >
+              {passwordMsg.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+              )}
+              <span>{passwordMsg.text}</span>
+            </div>
+          )}
         </div>
       )}
 

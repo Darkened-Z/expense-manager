@@ -140,6 +140,10 @@ export async function hashPasscode(passcode: string): Promise<string> {
   return sha256Pure(salted);
 }
 
+function newSeriesId(): string {
+  return 'ser-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
+}
+
 export function computeReminderStatus(dueDateStr: string, currentStatus: PaymentReminderStatus): PaymentReminderStatus {
   if (currentStatus === 'collected') return 'collected';
   if (currentStatus === 'ended') return 'ended';
@@ -316,6 +320,7 @@ export const StorageService = {
     const newRem: PaymentReminder = {
       ...rem,
       id: 'rem-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+      seriesId: rem.seriesId || (rem.frequency === 'monthly' ? newSeriesId() : undefined),
       status,
     };
     const updated = [newRem, ...reminders];
@@ -328,32 +333,36 @@ export const StorageService = {
     const existing = reminders.find(r => r.id === id);
     if (!existing) return;
 
-    const newDueDate = updates.dueDate || existing.dueDate;
-    const newStatus = existing.status === 'collected'
+    const isSettled = existing.status === 'collected';
+
+    // A settled cycle is history. Money fields stay frozen so past totals and the
+    // linked transaction are never silently rewritten by a rate change.
+    const safeUpdates: Partial<PaymentReminder> = { ...updates };
+    if (isSettled) {
+      delete safeUpdates.amount;
+      delete safeUpdates.fixedAmount;
+      delete safeUpdates.variableAmount;
+      delete safeUpdates.originalAmount;
+      delete safeUpdates.originalFixedAmount;
+      delete safeUpdates.originalVariableAmount;
+      delete safeUpdates.originalCurrency;
+      delete safeUpdates.exchangeRate;
+    }
+
+    const newDueDate = safeUpdates.dueDate || existing.dueDate;
+    const newStatus = isSettled
       ? 'collected'
-      : computeReminderStatus(newDueDate, updates.status || existing.status);
+      : computeReminderStatus(newDueDate, safeUpdates.status || existing.status);
 
     const updatedReminder: PaymentReminder = {
       ...existing,
-      ...updates,
+      ...safeUpdates,
       status: newStatus,
     };
 
-    // If already collected and has a linked transaction, sync linked transaction details
-    if (existing.status === 'collected' && existing.collectedTransactionId) {
+    // Cosmetic details of an already collected entry can follow the edit, but its money cannot.
+    if (isSettled && existing.collectedTransactionId) {
       const txUpdates: Partial<Transaction> = {};
-      if (updates.amount !== undefined && updates.amount !== existing.amount) {
-        txUpdates.amount = updates.amount;
-      }
-      if (updates.originalAmount !== undefined) {
-        txUpdates.originalAmount = updates.originalAmount;
-      }
-      if (updates.originalCurrency !== undefined) {
-        txUpdates.originalCurrency = updates.originalCurrency;
-      }
-      if (updates.exchangeRate !== undefined) {
-        txUpdates.exchangeRate = updates.exchangeRate;
-      }
       if (updates.projectTitle !== undefined || updates.clientName !== undefined) {
         const isPayable = (updates.type || existing.type) === 'payable';
         const client = updates.clientName || existing.clientName;
@@ -372,7 +381,55 @@ export const StorageService = {
     }
 
     const updated = reminders.map(r => (r.id === id ? updatedReminder : r));
+
+    const amountChanged = updates.amount !== undefined && updates.amount !== existing.amount;
+    if (isSettled && amountChanged) {
+      this.applyRateToUpcomingCycle(updated, updatedReminder, updates);
+    }
+
     this.saveReminders(updated);
+  },
+
+  // A new rate on a settled recurring cycle lands on the next open cycle of the same series,
+  // so history keeps the old amount and upcoming payments use the new one.
+  applyRateToUpcomingCycle(
+    list: PaymentReminder[],
+    settled: PaymentReminder,
+    updates: Partial<PaymentReminder>
+  ): void {
+    if (settled.frequency !== 'monthly' || settled.amountType === 'variable') return;
+
+    const inSameSeries = (r: PaymentReminder) =>
+      r.id !== settled.id &&
+      r.status !== 'collected' &&
+      r.status !== 'ended' &&
+      r.frequency === 'monthly' &&
+      (settled.seriesId
+        ? r.seriesId === settled.seriesId
+        : r.type === settled.type &&
+          r.clientName === settled.clientName &&
+          r.projectTitle === settled.projectTitle);
+
+    const upcoming = list
+      .filter(inSameSeries)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+    if (!upcoming) return;
+
+    const idx = list.findIndex(r => r.id === upcoming.id);
+    if (idx === -1) return;
+
+    const next: PaymentReminder = { ...upcoming };
+    if (updates.amount !== undefined) next.amount = updates.amount;
+    if (updates.fixedAmount !== undefined) next.fixedAmount = updates.fixedAmount;
+    if (updates.variableAmount !== undefined) next.variableAmount = updates.variableAmount;
+    if (updates.originalAmount !== undefined) next.originalAmount = updates.originalAmount;
+    if (updates.originalFixedAmount !== undefined) next.originalFixedAmount = updates.originalFixedAmount;
+    if (updates.originalVariableAmount !== undefined) next.originalVariableAmount = updates.originalVariableAmount;
+    if (updates.originalCurrency !== undefined) next.originalCurrency = updates.originalCurrency;
+    if (updates.exchangeRate !== undefined) next.exchangeRate = updates.exchangeRate;
+    if (!next.seriesId && settled.seriesId) next.seriesId = settled.seriesId;
+
+    list[idx] = next;
   },
 
   collectPayment(
@@ -388,6 +445,8 @@ export const StorageService = {
     const reminders = this.getReminders();
     const rem = reminders.find(r => r.id === reminderId);
     if (!rem) return;
+
+    const seriesId = rem.seriesId || (rem.frequency === 'monthly' ? newSeriesId() : undefined);
 
     const finalAmount = overrideAmounts ? Math.round(overrideAmounts.amountPKR) : rem.amount;
     if (isNaN(finalAmount) || finalAmount <= 0) return;
@@ -453,6 +512,7 @@ export const StorageService = {
       variableAmount: finalVariablePKR,
       originalAmount: finalOriginalAmount,
       originalVariableAmount: finalOriginalVariable,
+      seriesId,
     });
 
     // Auto-Renew Monthly Retainers & Subscriptions
@@ -518,6 +578,7 @@ export const StorageService = {
         reminderDate: nextReminderDate,
         frequency: 'monthly',
         autoRenew: true,
+        seriesId,
         originalAmount: nextOrigAmount,
         originalFixedAmount: nextOrigFixed,
         originalVariableAmount: nextOrigVar,
