@@ -201,29 +201,39 @@ export async function pullFromSupabase(): Promise<{ success: boolean; data?: Syn
     return { success: false, message: 'Supabase is not configured' };
   }
 
+  return pullVaultSnapshot(config.vaultId);
+}
+
+export async function pullVaultSnapshot(
+  vaultId: string
+): Promise<{ success: boolean; data?: SyncPayload; message: string; lastSyncedAt?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { success: false, message: 'Cloud sync is not configured on this device.' };
+  }
+
   try {
     const { data, error } = await client
       .from('expense_sync')
       .select('data, updated_at')
-      .eq('id', config.vaultId)
+      .eq('id', vaultId)
       .single();
 
     if (error) {
       if (error.code === 'PGRST116') {
-        // No row found yet
-        return { success: false, message: 'No sync data found for this Vault ID yet. It will be created on your first change.' };
+        return { success: false, message: `No vault named "${vaultId}" exists in the cloud.` };
       }
       return { success: false, message: `Fetch failed: ${error.message}` };
     }
 
     if (!data?.data) {
-      return { success: false, message: 'No payload data in record' };
+      return { success: false, message: `Vault "${vaultId}" is empty.` };
     }
 
     return {
       success: true,
       data: data.data as SyncPayload,
-      message: 'Successfully pulled from Supabase',
+      message: 'ok',
       lastSyncedAt: data.updated_at,
     };
   } catch (err: any) {

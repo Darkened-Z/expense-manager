@@ -44,10 +44,11 @@ import {
   isSupabaseConfigured,
   testSupabaseConnection,
   pushToSupabase,
-  pullFromSupabase,
+  pullVaultSnapshot,
   isLocalDatabaseMode,
   setLocalDatabaseMode,
 } from '@/lib/supabase';
+import { mergeSnapshots } from '@/lib/sync-merge';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -104,6 +105,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
+
+  // Vault merge / recovery
+  const [recoverVaultInput, setRecoverVaultInput] = useState('');
+  const [recoverMsg, setRecoverMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
 
   // Storage quota state
   const [storageStats, setStorageStats] = useState({
@@ -347,17 +353,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handlePushSupabase = async () => {
     setIsSyncing(true);
-    setSyncStatus('Pushing snapshot to Cloud & Local Server...');
-    const snap = StorageService.getFullSnapshot();
+    setSyncStatus('Merging with cloud before pushing...');
+
+    let merged = StorageService.getFullSnapshot();
+
+    if (isSupabaseConfigured()) {
+      const remote = await pullVaultSnapshot(accountVaultId || getSupabaseConfig().vaultId);
+      if (remote.success && remote.data) {
+        const result = mergeSnapshots(merged as any, remote.data as any);
+        merged = result.merged as any;
+        if (result.localChanged) {
+          StorageService.importFullSnapshot(merged);
+          if (onSyncComplete) onSyncComplete();
+        }
+      }
+    }
+
     try {
       await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: snap }),
+        body: JSON.stringify({ vaultId: accountVaultId, data: merged }),
       });
     } catch {}
 
-    const res = await pushToSupabase(snap);
+    const res = await pushToSupabase(merged as any);
     setIsSyncing(false);
     setSyncStatus(res.message);
     if (res.lastSyncedAt) setLastSyncTime(res.lastSyncedAt);
@@ -365,12 +385,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handlePullSupabase = async () => {
     setIsSyncing(true);
-    setSyncStatus('Pulling latest snapshot...');
+    setSyncStatus('Merging cloud snapshot...');
     let payload = null;
     let syncedAt = null;
 
     try {
-      const sRes = await fetch('/api/sync').then((r) => r.json());
+      const sRes = await fetch(`/api/sync?vaultId=${encodeURIComponent(accountVaultId || getSupabaseConfig().vaultId)}`).then((r) => r.json());
       if (sRes?.success && sRes.data) {
         payload = sRes.data;
         syncedAt = sRes.lastSyncedAt;
@@ -378,22 +398,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } catch {}
 
     if (!payload && isSupabaseConfigured()) {
-      const res = await pullFromSupabase();
+      const res = await pullVaultSnapshot(accountVaultId || getSupabaseConfig().vaultId);
       if (res.success && res.data) {
         payload = res.data;
         syncedAt = res.lastSyncedAt;
       }
     }
 
-    setIsSyncing(false);
     if (payload) {
-      StorageService.importFullSnapshot(payload);
+      const local = StorageService.getFullSnapshot();
+      const { merged, remoteChanged } = mergeSnapshots(local as any, payload as any);
+      StorageService.importFullSnapshot(merged);
+      if (remoteChanged) {
+        try {
+          await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vaultId: accountVaultId, data: merged }),
+          });
+        } catch {}
+        await pushToSupabase(merged as any);
+      }
       if (syncedAt) setLastSyncTime(syncedAt);
       if (onSyncComplete) onSyncComplete();
-      setSyncStatus('Successfully synchronized latest snapshot!');
+      setIsSyncing(false);
+      setSyncStatus('Merged latest snapshot — nothing was overwritten.');
     } else {
+      setIsSyncing(false);
       setSyncStatus('No sync data found on cloud or local server yet.');
     }
+  };
+
+  const handleRecoverVault = async () => {
+    const source = recoverVaultInput.trim();
+    const current = accountVaultId || getSupabaseConfig().vaultId;
+    if (!source) {
+      setRecoverMsg({ type: 'error', text: 'Enter the vault ID you want to merge from.' });
+      return;
+    }
+    if (source === current) {
+      setRecoverMsg({ type: 'error', text: 'That is your current vault.' });
+      return;
+    }
+
+    setIsRecovering(true);
+    setRecoverMsg(null);
+
+    const res = await pullVaultSnapshot(source);
+    if (!res.success || !res.data) {
+      setIsRecovering(false);
+      setRecoverMsg({ type: 'error', text: res.message || 'Could not read that vault.' });
+      return;
+    }
+
+    const local = StorageService.getFullSnapshot();
+    const { merged } = mergeSnapshots(local as any, res.data as any);
+    StorageService.importFullSnapshot(merged);
+
+    saveSupabaseConfig({ vaultId: current });
+    try {
+      await fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vaultId: current, data: merged }),
+      });
+    } catch {}
+    await pushToSupabase(merged as any);
+
+    setIsRecovering(false);
+    setRecoverMsg({
+      type: 'success',
+      text: `Merged ${merged.transactions.length} transactions and ${merged.reminders.length} payables/receivables into ${current}. Reloading...`,
+    });
+    if (onSyncComplete) onSyncComplete();
+    setTimeout(() => window.location.reload(), 1500);
   };
 
   const handleCopySql = () => {
@@ -1341,6 +1419,60 @@ create policy "Allow anon access" on expense_sync
         </div>
       </div>
       </>
+      )}
+
+      {/* Merge another vault into this one */}
+      {isConfigured && accountVaultId && (
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-6 space-y-4">
+          <div className="flex items-center gap-3 border-b border-[#22252f] pb-4">
+            <div className="p-2.5 rounded-none bg-[#16181f] text-zinc-300 border border-[#22252f]">
+              <Database className="w-5 h-5 text-sky-400" />
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm">Merge Another Vault</h3>
+              <p className="text-xs text-zinc-400">
+                Pull records from a different vault ID into <strong className="text-white">{accountVaultId}</strong>.
+                Nothing is overwritten.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={recoverVaultInput}
+              onChange={(e) => setRecoverVaultInput(e.target.value)}
+              placeholder="Vault ID to merge from"
+              className="flex-1 bg-[#161821] text-white font-mono text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+            />
+            <button
+              type="button"
+              onClick={handleRecoverVault}
+              disabled={isRecovering}
+              className="px-4 py-2.5 rounded-none text-xs font-semibold text-zinc-950 bg-zinc-100 hover:bg-white transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRecovering ? 'animate-spin' : ''}`} />
+              <span>{isRecovering ? 'Merging...' : 'Merge'}</span>
+            </button>
+          </div>
+
+          {recoverMsg && (
+            <div
+              className={`p-3 rounded-none border text-xs flex items-center gap-2 ${
+                recoverMsg.type === 'success'
+                  ? 'bg-[#0d241b] border-emerald-800 text-emerald-300'
+                  : 'bg-[#261116] border-rose-800 text-rose-300'
+              }`}
+            >
+              {recoverMsg.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+              )}
+              <span>{recoverMsg.text}</span>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Data Backup & Disaster Recovery */}

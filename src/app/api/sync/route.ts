@@ -41,23 +41,26 @@ export async function GET(request: NextRequest) {
     const vaultId = resolveVaultId(searchParams.get('vaultId'), searchParams.get('passkey'));
     const vaultFile = getVaultFile(vaultId);
 
-    // 1. Try reading from per-vault local file cache first (instant local LAN sync for mobile)
+    // Read the disk cache and the cloud copy, then return whichever is newer.
+    // Serving the disk copy unconditionally made a device with an old local
+    // cache ignore every update written by another device.
+    let diskPayload: any = null;
+    let diskUpdatedAt = '';
+
     try {
       const raw = await fs.readFile(vaultFile, 'utf-8');
       const parsed = JSON.parse(raw);
       if (parsed && parsed.id === vaultId && parsed.data) {
-        return NextResponse.json({
-          success: true,
-          source: 'local_disk',
-          data: parsed.data,
-          lastSyncedAt: parsed.updatedAt || parsed.data?.updatedAt || new Date().toISOString(),
-        });
+        diskPayload = parsed.data;
+        diskUpdatedAt = parsed.updatedAt || parsed.data?.updatedAt || '';
       }
     } catch {
-      // Local cache not populated yet, fall through to Supabase
+      // Local cache not populated yet
     }
 
-    // 2. Query Supabase
+    let cloudPayload: any = null;
+    let cloudUpdatedAt = '';
+
     const supa = getSupabaseServerClient();
     if (supa) {
       try {
@@ -68,27 +71,38 @@ export async function GET(request: NextRequest) {
           .single();
 
         if (!error && data?.data) {
-          // Cache to per-vault local file for instant subsequent mobile requests
-          try {
-            await fs.mkdir(VAULTS_DIR, { recursive: true });
-            await fs.writeFile(
-              vaultFile,
-              JSON.stringify({ id: vaultId, data: data.data, updatedAt: data.updated_at }, null, 2)
-            );
-          } catch {
-            // Ignore write cache error
-          }
-
-          return NextResponse.json({
-            success: true,
-            source: 'supabase',
-            data: data.data,
-            lastSyncedAt: data.updated_at,
-          });
+          cloudPayload = data.data;
+          cloudUpdatedAt = data.updated_at || data.data?.updatedAt || '';
         }
       } catch (supaErr) {
         console.warn('Supabase fetch failed in /api/sync GET:', supaErr);
       }
+    }
+
+    const diskTime = new Date(diskUpdatedAt || 0).getTime();
+    const cloudTime = new Date(cloudUpdatedAt || 0).getTime();
+    const useCloud = cloudPayload && (!diskPayload || cloudTime >= diskTime);
+    const payload = useCloud ? cloudPayload : diskPayload;
+
+    if (payload) {
+      if (useCloud) {
+        try {
+          await fs.mkdir(VAULTS_DIR, { recursive: true });
+          await fs.writeFile(
+            vaultFile,
+            JSON.stringify({ id: vaultId, data: payload, updatedAt: cloudUpdatedAt }, null, 2)
+          );
+        } catch {
+          // Ignore write cache error
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        source: useCloud ? 'supabase' : 'local_disk',
+        data: payload,
+        lastSyncedAt: useCloud ? cloudUpdatedAt : diskUpdatedAt,
+      });
     }
 
     return NextResponse.json({

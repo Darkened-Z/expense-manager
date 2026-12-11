@@ -7,6 +7,7 @@ export interface Category {
   color: string;
   type: 'expense' | 'income';
   budgetLimit?: number;
+  updatedAt?: string;
 }
 
 export interface Wallet {
@@ -17,6 +18,7 @@ export interface Wallet {
   symbol: string;
   balance: number;
   accountNumber?: string;
+  updatedAt?: string;
 }
 
 export type PaymentFrequency = 'once' | 'monthly';
@@ -41,6 +43,7 @@ export interface Transaction {
   exchangeRate?: number;
   attachmentUrl?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type PaymentReminderStatus = 'pending' | 'due_today' | 'overdue' | 'collected' | 'ended';
@@ -78,6 +81,7 @@ export interface PaymentReminder {
   collectedAt?: string;
   collectedWalletId?: string;
   collectedTransactionId?: string;
+  updatedAt?: string;
 }
 
 export interface SavingsGoal {
@@ -89,6 +93,7 @@ export interface SavingsGoal {
   category: string;
   color: string;
   walletId?: string;
+  updatedAt?: string;
 }
 
 export interface SimpleSaving {
@@ -98,6 +103,7 @@ export interface SimpleSaving {
   date: string;
   walletId?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type LoanDirection = 'taken' | 'given';
@@ -131,6 +137,7 @@ export interface LoanRecord {
   payments: LoanPayment[];
   createdAt: string;
   settledAt?: string;
+  updatedAt?: string;
 }
 
 export interface AppSettings {

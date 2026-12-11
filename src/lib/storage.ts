@@ -17,6 +17,7 @@ const KEYS = {
   SYNC_PASSKEY: 'expense_manager_sync_passkey',
   LAST_SYNC: 'expense_manager_last_sync_time',
   LAST_UPDATE: 'expense_manager_last_update_time',
+  TOMBSTONES: 'expense_manager_tombstones_v1',
 };
 
 // Automatic one-time wipe of old legacy sample data (v1..v4)
@@ -144,6 +145,20 @@ function newSeriesId(): string {
   return 'ser-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6);
 }
 
+function tombstoneKey(collection: string, id: string): string {
+  return `${collection}:${id}`;
+}
+
+// Per-record change detection so two devices can merge instead of overwriting.
+// updatedAt is excluded from the comparison, otherwise every save looks dirty.
+function sameRecord(a: Record<string, any>, b: Record<string, any>): boolean {
+  const strip = (value: Record<string, any>) => {
+    const { updatedAt: _ignored, ...rest } = value;
+    return JSON.stringify(rest);
+  };
+  return strip(a) === strip(b);
+}
+
 export function computeReminderStatus(dueDateStr: string, currentStatus: PaymentReminderStatus): PaymentReminderStatus {
   if (currentStatus === 'collected') return 'collected';
   if (currentStatus === 'ended') return 'ended';
@@ -178,6 +193,80 @@ export const StorageService = {
     localStorage.setItem(KEYS.LAST_UPDATE, timeStr);
   },
 
+  // --- Deletion tracking (so a second device can't resurrect deleted records) ---
+  getTombstones(): Record<string, string> {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem(KEYS.TOMBSTONES);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  },
+
+  saveTombstones(map: Record<string, string>): void {
+    if (typeof window === 'undefined') return;
+    const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    const pruned: Record<string, string> = {};
+    for (const [key, at] of Object.entries(map)) {
+      const parsed = new Date(at).getTime();
+      if (Number.isFinite(parsed) && parsed >= cutoff) pruned[key] = at;
+    }
+    localStorage.setItem(KEYS.TOMBSTONES, JSON.stringify(pruned));
+  },
+
+  // Stamps every new or changed record with updatedAt and records the ids that
+  // disappeared. Runs on the normal save path, so every mutation is covered.
+  stampCollection<T extends { id: string; updatedAt?: string }>(
+    collection: string,
+    incoming: T[],
+    previous: T[]
+  ): T[] {
+    const now = new Date().toISOString();
+    const previousById = new Map(previous.map((item) => [item.id, item]));
+    const tombstones = this.getTombstones();
+    let tombstonesDirty = false;
+
+    const stamped = incoming.map((item) => {
+      const old = previousById.get(item.id);
+      if (!old) return { ...item, updatedAt: item.updatedAt || now };
+      if (sameRecord(old, item)) return item;
+      return { ...item, updatedAt: now };
+    });
+
+    const incomingIds = new Set(incoming.map((item) => item.id));
+    for (const old of previous) {
+      if (incomingIds.has(old.id)) continue;
+      tombstones[tombstoneKey(collection, old.id)] = now;
+      tombstonesDirty = true;
+    }
+
+    if (tombstonesDirty) this.saveTombstones(tombstones);
+    return stamped;
+  },
+
+  applyTombstones<T extends { id: string; updatedAt?: string; createdAt?: string }>(
+    collection: string,
+    items: T[]
+  ): T[] {
+    const tombstones = this.getTombstones();
+    if (Object.keys(tombstones).length === 0) return items;
+    return items.filter((item) => {
+      const deletedAt = tombstones[tombstoneKey(collection, item.id)];
+      if (!deletedAt) return true;
+      const version = new Date(item.updatedAt || item.createdAt || 0).getTime();
+      return new Date(deletedAt).getTime() < version;
+    });
+  },
+
+  recordTombstonesForRemoved(collection: string, previous: Array<{ id: string }>): void {
+    if (typeof window === 'undefined' || previous.length === 0) return;
+    const now = new Date().toISOString();
+    const tombstones = this.getTombstones();
+    for (const item of previous) tombstones[tombstoneKey(collection, item.id)] = now;
+    this.saveTombstones(tombstones);
+  },
+
   // --- Transactions ---
   getTransactions(): Transaction[] {
     if (typeof window === 'undefined') return INITIAL_TRANSACTIONS;
@@ -195,7 +284,8 @@ export const StorageService = {
 
   saveTransactions(txs: Transaction[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(txs));
+    const stamped = this.stampCollection('transactions', txs, this.getTransactions());
+    localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -310,7 +400,8 @@ export const StorageService = {
 
   saveReminders(reminders: PaymentReminder[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.REMINDERS, JSON.stringify(reminders));
+    const stamped = this.stampCollection('reminders', reminders, this.getReminders());
+    localStorage.setItem(KEYS.REMINDERS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -695,7 +786,8 @@ export const StorageService = {
 
   saveCategories(cats: Category[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(cats));
+    const stamped = this.stampCollection('categories', cats, this.getCategories());
+    localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -754,7 +846,8 @@ export const StorageService = {
 
   saveWallets(wallets: Wallet[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.WALLETS, JSON.stringify(wallets));
+    const stamped = this.stampCollection('wallets', wallets, this.getWallets());
+    localStorage.setItem(KEYS.WALLETS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -807,7 +900,8 @@ export const StorageService = {
 
   saveSavingsGoals(goals: SavingsGoal[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.SAVINGS, JSON.stringify(goals));
+    const stamped = this.stampCollection('savingsGoals', goals, this.getSavingsGoals());
+    localStorage.setItem(KEYS.SAVINGS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -861,7 +955,8 @@ export const StorageService = {
 
   saveSimpleSavings(savings: SimpleSaving[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.SIMPLE_SAVINGS, JSON.stringify(savings));
+    const stamped = this.stampCollection('simpleSavings', savings, this.getSimpleSavings());
+    localStorage.setItem(KEYS.SIMPLE_SAVINGS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -918,7 +1013,8 @@ export const StorageService = {
 
   saveLoans(loans: LoanRecord[]): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(KEYS.LOANS, JSON.stringify(loans));
+    const stamped = this.stampCollection('loans', loans, this.getLoans());
+    localStorage.setItem(KEYS.LOANS, JSON.stringify(stamped));
     this.markLocalUpdate();
   },
 
@@ -1232,19 +1328,45 @@ export const StorageService = {
       simpleSavings: this.getSimpleSavings(),
       loans: this.getLoans(),
       settings: this.getSettings(),
+      tombstones: this.getTombstones(),
       updatedAt: this.getLastUpdateTime(),
     };
   },
 
   importFullSnapshot(cloud: any): void {
     if (!cloud || typeof cloud !== 'object') return;
-    if (Array.isArray(cloud.transactions)) localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(cloud.transactions));
-    if (Array.isArray(cloud.reminders)) localStorage.setItem(KEYS.REMINDERS, JSON.stringify(cloud.reminders));
-    if (Array.isArray(cloud.categories)) localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(cloud.categories));
-    if (Array.isArray(cloud.wallets)) localStorage.setItem(KEYS.WALLETS, JSON.stringify(cloud.wallets));
-    if (Array.isArray(cloud.savingsGoals)) localStorage.setItem(KEYS.SAVINGS, JSON.stringify(cloud.savingsGoals));
-    if (Array.isArray(cloud.simpleSavings)) localStorage.setItem(KEYS.SIMPLE_SAVINGS, JSON.stringify(cloud.simpleSavings));
-    if (Array.isArray(cloud.loans)) localStorage.setItem(KEYS.LOANS, JSON.stringify(cloud.loans));
+
+    if (cloud.tombstones && typeof cloud.tombstones === 'object') {
+      const merged = this.getTombstones();
+      for (const [key, at] of Object.entries(cloud.tombstones as Record<string, string>)) {
+        if (!merged[key] || new Date(at).getTime() > new Date(merged[key]).getTime()) {
+          merged[key] = at;
+        }
+      }
+      this.saveTombstones(merged);
+    }
+
+    if (Array.isArray(cloud.transactions)) {
+      localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(this.applyTombstones('transactions', cloud.transactions)));
+    }
+    if (Array.isArray(cloud.reminders)) {
+      localStorage.setItem(KEYS.REMINDERS, JSON.stringify(this.applyTombstones('reminders', cloud.reminders)));
+    }
+    if (Array.isArray(cloud.categories)) {
+      localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(this.applyTombstones('categories', cloud.categories)));
+    }
+    if (Array.isArray(cloud.wallets)) {
+      localStorage.setItem(KEYS.WALLETS, JSON.stringify(this.applyTombstones('wallets', cloud.wallets)));
+    }
+    if (Array.isArray(cloud.savingsGoals)) {
+      localStorage.setItem(KEYS.SAVINGS, JSON.stringify(this.applyTombstones('savingsGoals', cloud.savingsGoals)));
+    }
+    if (Array.isArray(cloud.simpleSavings)) {
+      localStorage.setItem(KEYS.SIMPLE_SAVINGS, JSON.stringify(this.applyTombstones('simpleSavings', cloud.simpleSavings)));
+    }
+    if (Array.isArray(cloud.loans)) {
+      localStorage.setItem(KEYS.LOANS, JSON.stringify(this.applyTombstones('loans', cloud.loans)));
+    }
     if (cloud.settings) localStorage.setItem(KEYS.SETTINGS, JSON.stringify(cloud.settings));
     if (cloud.updatedAt) {
       this.setLastUpdateTime(cloud.updatedAt);
@@ -1303,6 +1425,11 @@ export const StorageService = {
 
   resetAllData(): void {
     if (typeof window === 'undefined') return;
+    this.recordTombstonesForRemoved('transactions', this.getTransactions());
+    this.recordTombstonesForRemoved('reminders', this.getReminders());
+    this.recordTombstonesForRemoved('savingsGoals', this.getSavingsGoals());
+    this.recordTombstonesForRemoved('simpleSavings', this.getSimpleSavings());
+    this.recordTombstonesForRemoved('loans', this.getLoans());
     localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(INITIAL_TRANSACTIONS));
     localStorage.setItem(KEYS.REMINDERS, JSON.stringify(INITIAL_REMINDERS));
     localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(DEFAULT_CATEGORIES));
@@ -1318,6 +1445,10 @@ export const StorageService = {
 
   resetKeepReminders(): void {
     if (typeof window === 'undefined') return;
+    this.recordTombstonesForRemoved('transactions', this.getTransactions());
+    this.recordTombstonesForRemoved('savingsGoals', this.getSavingsGoals());
+    this.recordTombstonesForRemoved('simpleSavings', this.getSimpleSavings());
+    this.recordTombstonesForRemoved('loans', this.getLoans());
     const currentWallets = this.getWallets().map((w) => ({ ...w, balance: 0 }));
     const currentCats = this.getCategories().map((c) => ({ ...c, budgetLimit: 0 }));
     localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(INITIAL_TRANSACTIONS));
@@ -1362,6 +1493,7 @@ export const StorageService = {
     localStorage.removeItem(KEYS.LAST_UPDATE);
     localStorage.removeItem(KEYS.LAST_SYNC);
     localStorage.removeItem(KEYS.SYNC_PASSKEY);
+    localStorage.removeItem(KEYS.TOMBSTONES);
     sessionStorage.removeItem(KEYS.IS_LOCKED);
     sessionStorage.removeItem(KEYS.UNLOCKED_HASH);
   },

@@ -35,6 +35,7 @@ import {
   clearAuthSession,
 } from '@/lib/auth';
 import { getSupabaseConfig } from '@/lib/supabase';
+import { mergeSnapshots, snapshotHasData } from '@/lib/sync-merge';
 import { Transaction, PaymentReminder, Category, Wallet, AppSettings, TransactionType, SavingsGoal, ReminderType, SimpleSaving, LoanRecord, LoanDirection } from '@/types';
 import {
   isSupabaseConfigured,
@@ -279,25 +280,16 @@ export default function Home() {
       await ensureConfig();
 
       const localSnapshot = StorageService.getFullSnapshot();
-      const hasLocalData =
-        (localSnapshot.transactions?.length || 0) > 0 ||
-        (localSnapshot.reminders?.length || 0) > 0 ||
-        (localSnapshot.simpleSavings?.length || 0) > 0 ||
-        (localSnapshot.loans?.length || 0) > 0 ||
-        (localSnapshot.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
-        Boolean(localSnapshot.settings?.passcodeHash);
 
       setCloudSyncStatus('syncing');
 
       // 1. Check local server API first (instant on LAN / mobile)
       let remotePayload: any = null;
-      let remoteLastSyncedAt: string | null = null;
 
       try {
         const sRes = await fetch(`/api/sync?vaultId=${encodeURIComponent(authUser.vaultId)}`).then((r) => r.json());
         if (sRes?.success && sRes.data) {
           remotePayload = sRes.data;
-          remoteLastSyncedAt = sRes.lastSyncedAt;
         }
       } catch {}
 
@@ -307,72 +299,47 @@ export default function Home() {
           const supRes = await pullFromSupabase();
           if (supRes?.success && supRes.data) {
             remotePayload = supRes.data;
-            remoteLastSyncedAt = supRes.lastSyncedAt || null;
           }
         } catch {}
       }
 
-      const remoteHasData = remotePayload && (
-        (remotePayload.transactions?.length || 0) > 0 ||
-        (remotePayload.reminders?.length || 0) > 0 ||
-        (remotePayload.simpleSavings?.length || 0) > 0 ||
-        (remotePayload.loans?.length || 0) > 0 ||
-        (remotePayload.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
-        Boolean(remotePayload.settings?.passcodeHash)
-      );
-
-      if (!hasLocalData && remoteHasData) {
-        const remoteTime = new Date(remoteLastSyncedAt || remotePayload.updatedAt || 0).getTime();
-        const localTime = new Date(localSnapshot.updatedAt || 0).getTime();
-        if (localTime > remoteTime) {
-          // Local storage was explicitly wiped more recently than the remote backup:
-          // propagate the clean state instead of re-importing stale cloud data.
+      if (!remotePayload) {
+        // Nothing stored for this vault yet: seed it only if there is something to seed.
+        if (snapshotHasData(localSnapshot)) {
           await pushAllSync(localSnapshot, authUser.vaultId);
-          setCloudSyncStatus('synced');
-        } else {
-          // Fresh device or account login: import remote snapshot immediately!
-          isImportingRef.current = true;
-          StorageService.importFullSnapshot(remotePayload);
-          reloadAllFromStorage();
-          if (remotePayload.settings?.isLockEnabled && remotePayload.settings?.passcodeHash) {
-            if (justLoggedInRef.current) {
-              justLoggedInRef.current = false;
-              StorageService.setSessionLocked(false, remotePayload.settings.passcodeHash);
-              setIsLocked(false);
-            } else {
-              StorageService.setSessionLocked(true);
-              setIsLocked(true);
-            }
-          } else {
-            justLoggedInRef.current = false;
-          }
-          setCloudSyncStatus('synced');
         }
-      } else if (hasLocalData && !remoteHasData) {
-        // Source device: seed remote cloud & server with full snapshot!
         justLoggedInRef.current = false;
-        await pushAllSync(localSnapshot, authUser.vaultId);
         setCloudSyncStatus('synced');
-      } else if (hasLocalData && remoteHasData) {
-        // Both have data: adopt the newer snapshot or sync
-        justLoggedInRef.current = false;
-        const remoteTime = new Date(remoteLastSyncedAt || remotePayload.updatedAt || 0).getTime();
-        const localTime = new Date(localSnapshot.updatedAt || 0).getTime();
-        if (remoteTime > localTime) {
-          isImportingRef.current = true;
-          StorageService.importFullSnapshot(remotePayload);
-          reloadAllFromStorage();
-          if (remotePayload.settings?.isLockEnabled && remotePayload.settings?.passcodeHash && StorageService.isSessionLocked()) {
+        return;
+      }
+
+      // Merge record by record. A newer snapshot no longer wipes out the other
+      // device's records, which is what used to lose additions made on one machine.
+      const { merged, localChanged, remoteChanged } = mergeSnapshots(localSnapshot, remotePayload);
+
+      if (localChanged) {
+        isImportingRef.current = true;
+        StorageService.importFullSnapshot(merged);
+        reloadAllFromStorage();
+
+        const mergedSettings = StorageService.getSettings();
+        if (mergedSettings.isLockEnabled && mergedSettings.passcodeHash) {
+          if (justLoggedInRef.current) {
+            StorageService.setSessionLocked(false, mergedSettings.passcodeHash);
+            setIsLocked(false);
+          } else if (StorageService.isSessionLocked()) {
             setIsLocked(true);
           }
-        } else if (localTime > remoteTime) {
-          await pushAllSync(localSnapshot, authUser.vaultId);
         }
-        setCloudSyncStatus('synced');
-      } else {
-        justLoggedInRef.current = false;
-        setCloudSyncStatus('synced');
       }
+
+      justLoggedInRef.current = false;
+
+      if (remoteChanged) {
+        await pushAllSync(merged, authUser.vaultId);
+      }
+
+      setCloudSyncStatus('synced');
     };
 
     // Run sync when account becomes active
@@ -383,13 +350,23 @@ export default function Home() {
     if (isSupabaseConfigured()) {
       unsubscribeSync = subscribeToSupabaseUpdates((cloudPayload) => {
         if (isResettingRef.current) return;
-        isImportingRef.current = true;
-        StorageService.importFullSnapshot(cloudPayload);
-        reloadAllFromStorage();
-        const currentSets = StorageService.getSettings();
-        if (currentSets.isLockEnabled && currentSets.passcodeHash && StorageService.isSessionLocked()) {
-          setIsLocked(true);
+        const localSnapshot = StorageService.getFullSnapshot();
+        const { merged, localChanged, remoteChanged } = mergeSnapshots(localSnapshot, cloudPayload as any);
+
+        if (localChanged) {
+          isImportingRef.current = true;
+          StorageService.importFullSnapshot(merged);
+          reloadAllFromStorage();
+          const currentSets = StorageService.getSettings();
+          if (currentSets.isLockEnabled && currentSets.passcodeHash && StorageService.isSessionLocked()) {
+            setIsLocked(true);
+          }
         }
+
+        if (remoteChanged) {
+          pushAllSync(merged, authUser.vaultId);
+        }
+
         setCloudSyncStatus('synced');
       });
     }
