@@ -97,10 +97,6 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
             Across {wallets.length} accounts
           </div>
         </div>
-        <div className="mt-2 pt-1.5 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-          <span className="truncate">Manage accounts</span>
-          <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400 shrink-0">→</span>
-        </div>
       </div>
 
       {/* Income */}
@@ -123,10 +119,6 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
             {transactions.filter((t) => t.type === 'income').length} earnings records
           </div>
         </div>
-        <div className="mt-2 pt-1.5 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-          <span className="truncate">Income sources</span>
-          <span className="group-hover:translate-x-0.5 transition-transform font-mono text-emerald-400 shrink-0">→</span>
-        </div>
       </div>
 
       {/* Expenses */}
@@ -148,10 +140,6 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
           <div className="text-[10px] text-zinc-500 mt-1 font-mono truncate">
             {transactions.filter((t) => t.type === 'expense').length} purchases
           </div>
-        </div>
-        <div className="mt-2 pt-1.5 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-          <span className="truncate">Category budgets</span>
-          <span className="group-hover:translate-x-0.5 transition-transform font-mono text-rose-400 shrink-0">→</span>
         </div>
       </div>
 
@@ -184,10 +172,6 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
             )}
           </div>
         </div>
-        <div className="mt-2 pt-1.5 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-          <span className="truncate">Savings & reserve</span>
-          <span className="group-hover:translate-x-0.5 transition-transform font-mono text-amber-400 shrink-0">→</span>
-        </div>
       </div>
 
       {/* Pending Receivables */}
@@ -206,10 +190,6 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
           <div className="text-[10px] text-zinc-400 mt-1 font-mono truncate">
             {pendingCount === 0 ? '0 due as of today' : `${pendingCount} actionable`}
           </div>
-        </div>
-        <div className="mt-2 pt-1.5 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-          <span className="truncate">Active invoices</span>
-          <span className="group-hover:translate-x-0.5 transition-transform font-mono text-emerald-400 shrink-0">→</span>
         </div>
       </div>
     </div>

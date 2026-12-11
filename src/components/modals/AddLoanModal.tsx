@@ -211,7 +211,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
               </label>
               <input
                 type="text"
-                placeholder="e.g. 03001234567"
+                placeholder="03001234567"
                 value={personPhone}
                 onChange={(e) => setPersonPhone(e.target.value)}
                 className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -227,7 +227,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
               <input
                 type="text"
                 required
-                placeholder="e.g. Emergency medical / Business capital"
+                placeholder="Purpose"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -243,7 +243,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
                 min="1"
                 step="1"
                 required
-                placeholder="e.g. 50000"
+                placeholder="0"
                 value={principalAmount}
                 onChange={(e) => setPrincipalAmount(e.target.value)}
                 className="w-full h-9 bg-[#161821] text-white font-mono text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

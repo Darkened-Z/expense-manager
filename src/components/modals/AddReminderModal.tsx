@@ -316,21 +316,10 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
             <div className="p-3 rounded-none bg-[#241c0d] border border-amber-800 text-[11px] text-amber-200 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
               <span>
-                {reminderToEdit.frequency === 'monthly' && reminderToEdit.amountType !== 'variable' ? (
-                  <>
-                    This cycle is already settled at{' '}
-                    <strong className="text-white">{currencySymbol}{formatCash(reminderToEdit.amount)}</strong>.
-                    A new amount applies to the <strong className="text-white">next upcoming cycle only</strong> — this
-                    settled entry and its transaction keep the original amount.
-                  </>
-                ) : (
-                  <>
-                    This entry is already settled at{' '}
-                    <strong className="text-white">{currencySymbol}{formatCash(reminderToEdit.amount)}</strong>.
-                    Settled amounts are locked so past totals don&apos;t change. Add a new reminder to record a
-                    different amount.
-                  </>
-                )}
+                Settled at <strong className="text-white">{currencySymbol}{formatCash(reminderToEdit.amount)}</strong>.
+                {reminderToEdit.frequency === 'monthly' && reminderToEdit.amountType !== 'variable'
+                  ? ' A new amount applies to the next cycle only.'
+                  : ' Past totals stay locked.'}
               </span>
             </div>
           )}
@@ -377,7 +366,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               </label>
               <input
                 type="text"
-                placeholder={type === 'payable' ? 'e.g. Asim (Junior Dev), Landlord' : 'e.g. Acme Labs'}
+                placeholder={type === 'payable' ? 'Name' : 'Client'}
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -390,7 +379,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               </label>
               <input
                 type="text"
-                placeholder={type === 'payable' ? 'PAY-2026-01' : 'INV-2026-01'}
+                placeholder={type === 'payable' ? 'PAY-001' : 'INV-001'}
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 className="w-full bg-[#171922] text-white text-xs font-mono px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -404,7 +393,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
             </label>
             <input
               type="text"
-              placeholder={type === 'payable' ? 'e.g. Monthly Salary, Office Rent, Hosting' : 'e.g. Mobile App Redesign, API integration'}
+              placeholder={type === 'payable' ? 'Purpose' : 'Project'}
               value={projectTitle}
               onChange={(e) => setProjectTitle(e.target.value)}
               className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -438,13 +427,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-zinc-500 mt-1">
-              {amountType === 'fixed'
-                ? 'Same fixed amount each cycle.'
-                : amountType === 'variable'
-                ? 'Different every month — you will be asked for the variable amount when receiving or paying.'
-                : 'Fixed base amount every month + variable amount asked when receiving or paying.'}
-            </p>
           </div>
 
           {/* Amount & Multi-Currency Converter */}
@@ -512,7 +494,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
                 <div className="px-3.5 py-2 rounded-none bg-[#161821] border border-[#22252f] flex items-center justify-between text-[11px] font-mono">
                   <span className="text-zinc-400">
-                    Fixed {getCurrencySymbol(currency)}{parsedFixedInput.toLocaleString()} + Variable (asked on settlement)
+                    Fixed {getCurrencySymbol(currency)}{parsedFixedInput.toLocaleString()}
                   </span>
                   {reminderToEdit?.status === 'collected' && (
                     <span className="text-white font-bold">
@@ -525,9 +507,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               <div className="grid grid-cols-3 gap-3 items-end">
                 <div className="col-span-2 bg-[#171922] border border-[#2c303d] rounded-none px-3.5 py-2.5">
                   <div className="text-[11px] font-semibold text-amber-400">Variable Amount Each Month</div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">
-                    App will ask you for the exact amount whenever you {type === 'payable' ? 'pay' : 'receive'} it.
-                  </div>
                 </div>
 
                 <div>
@@ -692,9 +671,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 className="w-full bg-[#12141a] text-white text-xs px-3 py-2 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
                 required
               />
-              <span className="text-[10px] text-zinc-500 mt-0.5 block">
-                {type === 'payable' ? 'When payment is scheduled to be paid' : 'When payment is expected'}
-              </span>
             </div>
 
             <div>
@@ -703,11 +679,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   <Bell className="w-3 h-3 text-zinc-400" />
                   <span>Alert Date</span>
                 </label>
-                {reminderDate && (
-                  <span className="text-[10px] font-mono text-zinc-400 font-medium">
-                    ({formatDateDDMMYYYY(reminderDate)})
-                  </span>
-                )}
               </div>
               <DateInputDDMMYYYY
                 value={reminderDate}
@@ -715,7 +686,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 className="w-full bg-[#12141a] text-white text-xs px-3 py-2 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
                 required
               />
-              <span className="text-[10px] text-zinc-500 mt-0.5 block">When app warns you to follow up</span>
             </div>
           </div>
 
@@ -745,18 +715,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
               />
             </div>
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="block text-[11px] font-medium text-zinc-400 mb-1">Notes / Terms (Optional)</label>
-            <input
-              type="text"
-              placeholder={type === 'payable' ? 'e.g. Monthly salary for Asim, Office maintenance' : 'e.g. Net-14 payment terms, 50% deposit remaining'}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
-            />
           </div>
 
           {error && <div className="text-rose-400 text-xs font-medium">{error}</div>}

@@ -124,7 +124,6 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
       {/* Top Section Header */}
       <PageSectionHeader
         title={`Wallets & Accounts — ${currencySymbol}${formatCash(totalAssets)}`}
-        subtitle={`Combined balance across ${wallets.length} active channels`}
         actions={
           <>
             {onOpenTransfer && (
@@ -254,7 +253,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
                 <label className="block text-[11px] font-medium text-zinc-400 mb-1">Account Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Meezan Bank, HBL, SadaPay, Cash"
+                  placeholder="Bank name"
                   value={walletName}
                   onChange={(e) => setWalletName(e.target.value)}
                   className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -361,7 +360,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
                 <label className="block text-[11px] font-medium text-zinc-400 mb-1">Account Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Meezan Bank, HBL, SadaPay, Cash"
+                  placeholder="Bank name"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -452,7 +451,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
                 </div>
                 <h3 className="font-bold text-white text-base">Cannot Remove Only Account</h3>
                 <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
-                  You must maintain at least one active bank or wallet in your portfolio. To remove &quot;{walletToDelete.name}&quot;, please create another account first.
+                  Keep at least one account. Create another before removing &quot;{walletToDelete.name}&quot;.
                 </p>
                 <div className="mt-6 pt-4 border-t border-[#22252f] flex justify-end">
                   <button

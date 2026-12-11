@@ -73,7 +73,7 @@ export const DailyPulseCard: React.FC<DailyPulseCardProps> = ({
 
         <div className="flex items-center gap-2 mt-2 text-xs text-zinc-400">
           <span className={`w-2 h-2 rounded-none ${todayTotal > 0 ? 'bg-amber-400' : 'bg-zinc-600'} shrink-0`} />
-          <span>{todayTotal > 0 ? 'Active daily expenditure' : 'No expenses logged today'}</span>
+          <span>{todayTotal > 0 ? 'Spent today' : 'Nothing spent today'}</span>
         </div>
       </div>
 

@@ -581,7 +581,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                     <input
                       type="text"
                       autoFocus
-                      placeholder="e.g. Fuel, Amma, Gym..."
+                      placeholder="Fuel, Rent..."
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       onKeyDown={(e) => {
@@ -664,7 +664,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             <label className="block text-[11px] font-medium text-zinc-400 mb-1">Notes / Tags (Optional)</label>
             <input
               type="text"
-              placeholder="e.g. Tax deductible, invoice #42"
+              placeholder="Note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

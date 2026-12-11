@@ -224,7 +224,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             <label className="block text-[11px] font-medium text-zinc-400 mb-1">Notes / Description (Optional)</label>
             <input
               type="text"
-              placeholder="e.g. ATM cash withdrawal, Raast transfer to bank"
+              placeholder="Note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full bg-[#181b23] text-xs text-zinc-200 placeholder-zinc-500 px-3.5 py-2 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

@@ -35,6 +35,8 @@ interface TransactionsLedgerProps {
   categories: Category[];
   wallets: Wallet[];
   currencySymbol: string;
+  title?: string;
+  hideTitle?: boolean;
   onEditTransaction?: (tx: Transaction) => void;
   onDeleteTransaction: (id: string) => void;
   onExportCSV: () => void;
@@ -47,6 +49,8 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
   categories,
   wallets,
   currencySymbol,
+  title = 'Recent Activity',
+  hideTitle = false,
   onEditTransaction,
   onDeleteTransaction,
   onExportCSV,
@@ -100,7 +104,7 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
       <div className="p-4 sm:p-5 border-b border-[#22252f] flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-white tracking-wide">Transaction Ledger</h3>
+            <h3 className={`text-sm font-semibold text-white tracking-wide ${hideTitle ? 'sr-only' : ''}`}>{title}</h3>
             <span className="text-xs text-zinc-500 font-mono">
               ({filteredTransactions.length})
             </span>

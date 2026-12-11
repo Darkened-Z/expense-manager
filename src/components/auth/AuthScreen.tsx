@@ -239,7 +239,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 name="username"
                 autoComplete="username"
                 required
-                placeholder="e.g. ahsan or ali_work"
+                placeholder="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full h-10 bg-[#16181f] text-white text-xs pl-9 pr-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -338,9 +338,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               />
               <span>
                 <strong className="text-white block">Save login to this device</strong>
-                <span className="text-[11px] text-zinc-400">
-                  Stay signed in automatically next time — only your 4-digit PIN will be required.
-                </span>
               </span>
             </label>
           )}

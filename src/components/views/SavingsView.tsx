@@ -130,7 +130,6 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
       {/* Top Header */}
       <PageSectionHeader
         title="Savings & Reserve Funds"
-        subtitle="Record simple savings with notes or establish structured reserve goals"
         actions={
           <>
             <button
@@ -234,21 +233,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
 
         {simpleSavings.length === 0 ? (
           <div className="py-8 text-center text-zinc-500 text-xs">
-            No simple savings recorded yet. Click{' '}
-            <button
-              onClick={() => {
-                setSimpleError(null);
-                setSimpleAmount('');
-                setSimpleNote('');
-                setSimpleWalletId('');
-                setSimpleDate(new Date().toISOString().split('T')[0]);
-                setShowSimpleSavingModal(true);
-              }}
-              className="text-zinc-300 hover:text-white underline font-medium cursor-pointer"
-            >
-              + Add Simple Saving
-            </button>{' '}
-            to stash money away with a quick note.
+            No savings yet.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -297,11 +282,6 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
                           Cash Aside
                         </span>
                       )}
-                    </div>
-
-                    <div className="mt-2.5 pt-2 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                      <span>View details</span>
-                      <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400">→</span>
                     </div>
                   </div>
                 </div>
@@ -437,11 +417,6 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
                       <span>Deposit Funds</span>
                     </button>
                   </div>
-
-                  <div className="mt-2.5 pt-2 border-t border-[#1d2029] flex items-center justify-between text-[10px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                    <span>View breakdown & pace</span>
-                    <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400">→</span>
-                  </div>
                 </div>
               </div>
             );
@@ -525,7 +500,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
                 <label className="block text-[11px] font-medium text-zinc-400 mb-1">Goal Title</label>
                 <input
                   type="text"
-                  placeholder="e.g. Tax Reserve, Equipment Fund, Vacation"
+                  placeholder="Goal name"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -672,7 +647,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Stashed in locker, saved from project bonus, emergency cash"
+                  placeholder="Note"
                   value={simpleNote}
                   onChange={(e) => setSimpleNote(e.target.value)}
                   className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

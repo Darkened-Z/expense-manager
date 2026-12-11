@@ -98,7 +98,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     <div className="space-y-6">
       <PageSectionHeader
         title="Financial Insights & Runway"
-        subtitle="Profitability, spending breakdown, and 30/60/90-day cashflow forecast"
       />
 
       {/* Top Health Metrics */}
@@ -112,13 +111,13 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             {formatCurrency(netSavings, currencySymbol)}
           </div>
           <div className="text-[11px] text-zinc-400 font-medium mt-1">
-            {savingsRate.toFixed(1)}% savings retention rate
+            {savingsRate.toFixed(1)}% retained
           </div>
         </div>
 
         <div className="bg-[#12141a] border border-[#22252f] rounded-none p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Average Expense per Transaction</span>
+            <span>Avg Expense</span>
             <TrendingDown className="w-4 h-4 text-zinc-400" />
           </div>
           <div className="text-2xl font-extrabold text-white font-mono mt-2">
@@ -131,7 +130,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
         <div className="bg-[#12141a] border border-[#22252f] rounded-none p-5">
           <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Financial Runway Score</span>
+            <span>Runway Score</span>
             <ShieldCheck className="w-4 h-4 text-zinc-400" />
           </div>
           <div className="text-2xl font-extrabold text-white font-mono mt-2">

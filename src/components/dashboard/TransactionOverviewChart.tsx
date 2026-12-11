@@ -103,11 +103,8 @@ export const TransactionOverviewChart: React.FC<TransactionOverviewChartProps> =
       {/* Bar Chart Canvas or Empty State */}
       {!hasData ? (
         <div className="h-44 flex flex-col items-center justify-center text-center py-6">
-          <span className="text-xs text-zinc-400 font-medium">
-            No {chartType === 'expense' ? 'expenses' : 'income'} recorded yet
-          </span>
-          <span className="text-[10px] text-zinc-500 mt-0.5">
-            Transactions you log will populate this monthly breakdown
+          <span className="text-xs text-zinc-500">
+            No {chartType === 'expense' ? 'expenses' : 'income'} yet
           </span>
         </div>
       ) : (

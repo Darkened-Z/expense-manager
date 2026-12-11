@@ -86,13 +86,9 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
 
   const nextMonthDate = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const nextMonthPrefix = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
-  const endOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 2, 0);
-  const endOfNextMonthStr = formatLocalYMD(endOfNextMonth);
-  const afterNextMonthDate = new Date(today.getFullYear(), today.getMonth() + 2, 1);
   const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const currentMonthLabel = monthNamesShort[today.getMonth()];
   const nextMonthLabel = monthNamesShort[nextMonthDate.getMonth()];
-  const afterNextMonthLabel = monthNamesShort[afterNextMonthDate.getMonth()];
 
   // Filter base reminders for this tab mode
   const baseReminders = reminders.filter((r) =>
@@ -105,9 +101,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
   );
   const nextMonthActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix)
-  );
-  const beyondNextMonthActive = baseReminders.filter(
-    (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfNextMonthStr
   );
   const futureActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr
@@ -129,7 +122,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
     thisMonthSettledList.length === 0 &&
     (nextMonthActive.length > 0 || nextMonthSettledList.length > 0);
 
-  const [filterTab, setFilterTab] = useState<'this_month' | 'next_month' | 'urgent' | 'upcoming' | 'collected' | 'all'>(
+  const [filterTab, setFilterTab] = useState<'this_month' | 'next_month' | 'urgent' | 'collected' | 'all'>(
     defaultToNextMonth ? 'next_month' : 'this_month'
   );
   const [progressScope, setProgressScope] = useState<'overall' | 'this_month' | 'next_month'>(
@@ -207,9 +200,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
       : progressScope === 'next_month'
       ? nextMonthActive
       : [...thisMonthActive, ...futureActive];
-  const hasVariableInScope = activeScopeItems.some(
-    (r) => r.amountType === 'variable' || (r.amountType === 'hybrid' && (r.variableAmount || 0) === 0)
-  );
   const progressSettledCount =
     progressScope === 'this_month'
       ? thisMonthSettledList.length
@@ -224,7 +214,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
       if (filterTab === 'this_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate <= endOfCurrentMonthStr;
       if (filterTab === 'next_month') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix);
       if (filterTab === 'urgent') return r.status === 'overdue' || r.status === 'due_today';
-      if (filterTab === 'upcoming') return r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfNextMonthStr;
       if (filterTab === 'collected') return r.status === 'collected';
       return true;
     })
@@ -410,11 +399,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
       {/* Top Section Header */}
       <PageSectionHeader
         title={isPayablesMode ? 'Cash Payable' : 'Cash Receivable'}
-        subtitle={
-          isPayablesMode
-            ? 'Track salaries, rent, vendor bills, and outgoing payables'
-            : 'Track client invoices, milestones, and incoming retainers'
-        }
         actions={
           <button
             onClick={onOpenAddModal}
@@ -426,23 +410,19 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
         }
       />
 
-      {/* Top Banner Metric Cards (4 Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-full">
-        {/* Card 1: Total Remaining */}
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 relative overflow-hidden min-w-0">
-          <div className="text-xs text-zinc-400 font-medium truncate">
-            {isPayablesMode ? 'Total Remaining (This Month)' : 'Total Remaining (This Month)'}
-          </div>
+      {/* Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 max-w-full">
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 min-w-0">
+          <div className="text-xs text-zinc-400 font-medium truncate">Remaining This Month</div>
           <div className="text-xl sm:text-2xl font-bold text-white font-mono mt-1 truncate">
             {currencySymbol}{formatCash(totalPendingThisMonth)}
           </div>
           <div className="text-[11px] text-zinc-500 mt-1 truncate">
-            Across {thisMonthActive.length} active this month {totalPendingFuture > 0 ? `(+ ${currencySymbol}${formatCash(totalPendingFuture)} upcoming)` : ''}
+            {thisMonthActive.length} active{totalPendingFuture > 0 ? ` · ${currencySymbol}${formatCash(totalPendingFuture)} upcoming` : ''}
           </div>
         </div>
 
-        {/* Card 2: Cash Collected / Cash Paid (Second in the row) */}
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 relative overflow-hidden min-w-0">
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 min-w-0">
           <div className="text-xs text-zinc-400 font-medium truncate">
             {isPayablesMode ? 'Cash Paid' : 'Cash Collected'}
           </div>
@@ -450,63 +430,18 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
             {currencySymbol}{formatCash(totalSettled)}
           </div>
           <div className="text-[11px] text-zinc-500 mt-1 truncate">
-            Across {settledCount} {isPayablesMode ? 'paid records' : 'collected records'}
-          </div>
-        </div>
-
-        {/* Card 3: Action Required */}
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 relative overflow-hidden min-w-0">
-          <div className="text-xs text-zinc-400 font-medium truncate">Action Required</div>
-          <div className="text-xl sm:text-2xl font-bold text-white font-mono mt-1 flex items-center gap-2 truncate">
-            <span>{urgentCount}</span>
-            {urgentCount > 0 && (
-              <span className="text-xs font-medium text-rose-400 shrink-0 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-none bg-rose-400 animate-pulse" />
-                {overdueList.length} Overdue
-              </span>
-            )}
-          </div>
-          <div className="text-[11px] text-zinc-500 mt-1 truncate">
-            {dueTodayList.length} item{dueTodayList.length === 1 ? '' : 's'} due today
-          </div>
-        </div>
-
-        {/* Card 4: Total Records */}
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 relative overflow-hidden min-w-0">
-          <div className="text-xs text-zinc-400 font-medium truncate">
-            {isPayablesMode ? 'This Month Due' : 'This Month Due'}
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-white font-mono mt-1 truncate">
-            {thisMonthActive.length}
-          </div>
-          <div className="text-[11px] text-zinc-500 mt-1 truncate">
-            {futureActive.length > 0 ? `${futureActive.length} scheduled in future months` : 'All current cycle records'}
+            {settledCount} {isPayablesMode ? 'paid' : 'collected'}
+            {urgentCount > 0 ? ` · ${urgentCount} need attention` : ''}
           </div>
         </div>
       </div>
 
-      {/* Settlement Breakdown Bar (Total vs Given/Taken vs Left with Amount & Percentage) */}
-      <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 space-y-4">
+      {/* Progress */}
+      <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-              <span>{isPayablesMode ? 'Payables Progress (Given vs Left)' : 'Receivables Progress (Taken vs Left)'}</span>
-              {hasVariableInScope && (
-                <span className="text-[10px] font-mono font-normal text-amber-400">
-                  + Variable TBD
-                </span>
-              )}
-            </h3>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              Total {isPayablesMode ? 'obligations' : 'invoices'}:{' '}
-              <span className="font-mono font-semibold text-white">
-                {currencySymbol}{formatCash(progressTotal)}
-              </span>{' '}
-              <span className="text-zinc-500">
-                ({progressSettledCount} settled • {progressLeftCount} remaining)
-              </span>
-            </p>
-          </div>
+          <h3 className="text-xs sm:text-sm font-bold text-white">
+            {isPayablesMode ? 'Given vs Left' : 'Taken vs Left'}
+          </h3>
 
           {/* Scope Toggle: This Month vs Next Month vs Overall */}
           <div className="inline-flex items-center gap-1 bg-[#181b23] p-1 rounded-none border border-[#2c303d] text-[11px] self-start sm:self-auto">
@@ -517,7 +452,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 progressScope === 'this_month' ? 'bg-[#20232e] text-white font-semibold' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              This Month ({currentMonthLabel})
+              This Month
             </button>
             <button
               type="button"
@@ -526,7 +461,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 progressScope === 'next_month' ? 'bg-[#20232e] text-white font-semibold' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              Next Month ({nextMonthLabel})
+              Next Month
             </button>
             <button
               type="button"
@@ -540,52 +475,15 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
           </div>
         </div>
 
-        {/* Summary Figures Row */}
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <div className="bg-[#161821] border border-[#22252f] rounded-none p-3 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium">
-              <span className="w-2 h-2 rounded-none bg-emerald-400 shrink-0" />
-              <span className="truncate">{isPayablesMode ? 'Given (Paid)' : 'Taken (Collected)'}</span>
-            </div>
-            <div className="mt-1 flex items-baseline justify-between gap-1 flex-wrap">
-              <span className="text-sm sm:text-base font-bold font-mono text-emerald-400 truncate">
-                {currencySymbol}{formatCash(progressGivenOrTaken)}
-              </span>
-              <span className="text-xs font-mono font-bold text-emerald-300">
-                {progressSettledPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-[#161821] border border-[#22252f] rounded-none p-3 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium">
-              <span className={`w-2 h-2 rounded-none shrink-0 ${isPayablesMode ? 'bg-rose-400' : 'bg-amber-400'}`} />
-              <span className="truncate">Left (Remaining)</span>
-            </div>
-            <div className="mt-1 flex items-baseline justify-between gap-1 flex-wrap">
-              <span className={`text-sm sm:text-base font-bold font-mono truncate ${isPayablesMode ? 'text-rose-400' : 'text-amber-300'}`}>
-                {currencySymbol}{formatCash(progressLeft)}
-              </span>
-              <span className={`text-xs font-mono font-bold ${isPayablesMode ? 'text-rose-300' : 'text-amber-300'}`}>
-                {progressLeftPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-[#161821] border border-[#22252f] rounded-none p-3 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium">
-              <span className="w-2 h-2 rounded-none bg-zinc-300 shrink-0" />
-              <span className="truncate">Total</span>
-            </div>
-            <div className="mt-1 flex items-baseline justify-between gap-1 flex-wrap">
-              <span className="text-sm sm:text-base font-bold font-mono text-white truncate">
-                {currencySymbol}{formatCash(progressTotal)}
-              </span>
-              <span className="text-xs font-mono font-semibold text-zinc-400">
-                {progressTotal > 0 ? '100%' : '0%'}
-              </span>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 font-mono text-xs">
+          <span className={isPayablesMode ? 'text-rose-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+            {currencySymbol}{formatCash(progressGivenOrTaken)}
+          </span>
+          <span className="text-zinc-600">/</span>
+          <span className="text-white font-semibold">{currencySymbol}{formatCash(progressTotal)}</span>
+          <span className="text-zinc-500 ml-auto whitespace-nowrap">
+            {progressSettledCount} settled · {progressLeftCount} left
+          </span>
         </div>
 
         {/* Visual Split Bar Showing Amount & Percentage */}
@@ -666,19 +564,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
               )}
             </button>
             <button
-              onClick={() => setFilterTab('upcoming')}
-              className={`px-3 py-1.5 rounded-none transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                filterTab === 'upcoming' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <span>{`Future (${afterNextMonthLabel}+)`}</span>
-              {beyondNextMonthActive.length > 0 && (
-                <span className="font-mono text-[11px] font-semibold text-sky-400">
-                  ({beyondNextMonthActive.length})
-                </span>
-              )}
-            </button>
-            <button
               onClick={() => setFilterTab('collected')}
               className={`px-3 py-1.5 rounded-none transition-colors whitespace-nowrap cursor-pointer ${
                 filterTab === 'collected' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
@@ -704,9 +589,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>{isPayablesMode ? 'Add Payable' : 'Add Receivable'}</span>
             </button>
-            <span className="text-xs text-zinc-400 hidden lg:inline">
-              Due dates calculate alerts automatically
-            </span>
           </div>
         </div>
 
@@ -802,37 +684,22 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                           }`} />
                           {dueInfo.text}
                         </span>
-                        {!isCollected && rem.status !== 'ended' && rem.dueDate > endOfNextMonthStr && (() => {
-                          const [dy, dm] = rem.dueDate.split('-').map(Number);
-                          const cycleLabel = `${monthNamesShort[(dm || 1) - 1]} ${dy}`;
-                          return (
-                            <span className="text-[10px] font-mono font-semibold text-sky-300 bg-[#10202e] border border-sky-800 px-1.5 py-0.5 rounded-none">
-                              Next Cycle: {cycleLabel}
-                            </span>
-                          );
-                        })()}
                       </div>
 
                       <div className="text-xs text-zinc-300 font-medium">{rem.projectTitle}</div>
 
-                      {rem.notes && (
-                        <div className="text-[11px] text-zinc-500 italic max-w-xl">
-                          &quot;{rem.notes}&quot;
-                        </div>
-                      )}
-
                       {/* Dates row */}
-                      <div className="flex items-center gap-4 text-[11px] text-zinc-400 pt-1 font-mono">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-zinc-400 pt-1 font-mono">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3 h-3 text-zinc-500" />
-                          <span>Due: <strong className="text-zinc-200">{formatDateDDMMYYYY(rem.dueDate)}</strong></span>
+                          <span>{formatDateDDMMYYYY(rem.dueDate)}</span>
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-zinc-500" />
-                          <span>Reminder: <strong className="text-zinc-200">{formatDateDDMMYYYY(rem.reminderDate)}</strong></span>
+                          <span>{formatDateDDMMYYYY(rem.reminderDate)}</span>
                         </span>
                         {rem.clientEmail && (
-                          <span className="text-zinc-500">Contact: {rem.clientEmail}</span>
+                          <span className="text-zinc-500">{rem.clientEmail}</span>
                         )}
                       </div>
                     </div>
@@ -968,11 +835,6 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                       </div>
                     </div>
                   </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-[#1d2029] flex items-center justify-between text-[11px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                    <span>View contract & settlement history</span>
-                    <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400">→</span>
-                  </div>
                 </div>
               );
             })
@@ -1103,8 +965,8 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                   </select>
                   <p className="text-[11px] text-zinc-500 mt-1.5">
                     {collectingReminder.type === 'payable'
-                      ? `This will mark the expense as Paid, deduct ${currencySymbol}${formatCash(settleBreakdown.totalPKR)} from the selected wallet, and log an Expense transaction.${collectingReminder.frequency === 'monthly' ? (settleBreakdown.planType === 'hybrid' ? ` Next month will renew with Fixed ${currencySymbol}${formatCash(settleBreakdown.fixedPKR)} + Variable.` : settleBreakdown.planType === 'variable' ? ' Next month will renew as Variable for your next bill.' : ' Next month’s recurring expense reminder will automatically be scheduled.') : ''}`
-                      : `This will mark the invoice as Collected, immediately deposit ${currencySymbol}${formatCash(settleBreakdown.totalPKR)} into the selected wallet, and log an Income transaction.${collectingReminder.frequency === 'monthly' ? (settleBreakdown.planType === 'hybrid' ? ` Next month will renew with Fixed ${currencySymbol}${formatCash(settleBreakdown.fixedPKR)} + Variable.` : settleBreakdown.planType === 'variable' ? ' Next month will renew as Variable for your next cycle.' : ' Next month’s recurring retainer will automatically be scheduled.') : ''}`}
+                      ? `Deducts ${currencySymbol}${formatCash(settleBreakdown.totalPKR)} and logs an expense.${collectingReminder.frequency === 'monthly' ? ' Next cycle is scheduled.' : ''}`
+                      : `Deposits ${currencySymbol}${formatCash(settleBreakdown.totalPKR)} and logs income.${collectingReminder.frequency === 'monthly' ? ' Next cycle is scheduled.' : ''}`}
                   </p>
                 </div>
               </div>

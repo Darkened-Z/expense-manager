@@ -83,14 +83,7 @@ export const CashflowRunwaySection: React.FC<CashflowRunwaySectionProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-bold text-white text-base">Cashflow Forecast & Runway</h3>
-              <span className="text-[10px] text-zinc-400 font-mono font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-none bg-emerald-400" />
-                Predictive
-              </span>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Projected balance over next 30, 60, and 90 days combining live burn rate & pending client receivables
-            </p>
           </div>
         </div>
 

@@ -141,11 +141,6 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
       {/* Top Section Header & Tab Switcher */}
       <PageSectionHeader
         title={activeTab === 'expense' ? 'Expense Categories & Budgets' : 'Income Sources'}
-        subtitle={
-          activeTab === 'expense'
-            ? 'Organize outgoing expenditures and configure monthly spending caps'
-            : 'Classify incoming freelance contracts, retainers, salary, and dividends'
-        }
         actions={
           <>
             <div className="h-9 flex items-center bg-[#181b23] p-1 rounded-none border border-[#2c303d] text-xs shrink-0">
@@ -372,15 +367,12 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   type="number"
                   step="1"
                   min="0"
-                  placeholder="e.g. 20000 (0 to remove limit)"
+                  placeholder="0 to clear"
                   value={editBudgetAmount}
                   onChange={(e) => setEditBudgetAmount(e.target.value)}
                   className="w-full bg-[#171922] text-white text-sm font-mono font-bold px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
                   autoFocus
                 />
-                <span className="text-[10px] text-zinc-500 mt-1 block">
-                  Set to 0 to remove budget alerts for this category.
-                </span>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -449,7 +441,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   <input
                     type="number"
                     step="1"
-                    placeholder="e.g. 25000"
+                    placeholder="0"
                     value={budgetLimit}
                     onChange={(e) => setBudgetLimit(e.target.value)}
                     className="w-full bg-[#171922] text-white text-xs font-mono px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

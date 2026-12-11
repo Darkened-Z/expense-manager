@@ -176,7 +176,6 @@ export const LoansView: React.FC<LoansViewProps> = ({
       {/* Top Section Header */}
       <PageSectionHeader
         title="Loans (Taken & Given)"
-        subtitle="Track borrowed money, lent money, due dates, partial repayments, and remaining balances"
         actions={
           <>
             <button
@@ -266,24 +265,15 @@ export const LoansView: React.FC<LoansViewProps> = ({
       {/* Settlement Breakdown Progress Bar */}
       <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-xs sm:text-sm font-bold text-white">
-              {directionFilter === 'taken'
-                ? 'Loan Taken Progress (Repaid vs Left)'
-                : directionFilter === 'given'
-                ? 'Loan Given Progress (Recovered vs Left)'
-                : 'Overall Loan Progress (Settled vs Remaining)'}
-            </h3>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              Total Principal:{' '}
-              <span className="font-mono font-semibold text-white">
-                {currencySymbol}{formatCash(scopedTotal)}
-              </span>{' '}
-              <span className="text-zinc-500">({scopedLoans.length} records)</span>
-            </p>
-          </div>
+          <h3 className="text-xs sm:text-sm font-bold text-white">
+            {directionFilter === 'taken'
+              ? 'Loan Taken (Repaid vs Left)'
+              : directionFilter === 'given'
+              ? 'Loan Given (Recovered vs Left)'
+              : 'Overall (Settled vs Remaining)'}
+          </h3>
           <div className="text-xs font-mono text-zinc-300">
-            {scopedPaidPct}% Settled / {scopedRemainingPct}% Left
+            {scopedPaidPct}% settled · {scopedRemainingPct}% left
           </div>
         </div>
 
@@ -302,13 +292,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div className="p-3 bg-[#16181f] border border-[#22252f] flex items-center justify-between">
-            <span className="text-zinc-400">Total Principal</span>
-            <span className="font-mono font-bold text-white">
-              {currencySymbol}{formatCash(scopedTotal)} (100%)
-            </span>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <div className="p-3 bg-[#0d241b] border border-emerald-800 flex items-center justify-between">
             <span className="text-emerald-300">
               {directionFilter === 'taken' ? 'Repaid' : directionFilter === 'given' ? 'Recovered' : 'Paid / Recovered'}
@@ -380,11 +364,9 @@ export const LoansView: React.FC<LoansViewProps> = ({
 
       {/* Loan Records List */}
       {filteredLoans.length === 0 ? (
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-10 text-center space-y-3">
-          <div className="text-sm font-semibold text-white">No Loan Records Found</div>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto">
-            Record money you borrowed (**Loan Taken**) or money you lent (**Loan Given**) to track partial repayments, due dates, and remaining balances.
-          </p>
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-10 text-center space-y-1">
+          <div className="text-sm font-semibold text-white">No loans yet</div>
+          <p className="text-xs text-zinc-500">Add a loan to track repayments and due dates.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -720,7 +702,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <label className="block text-[11px] font-medium text-zinc-400 mb-1">Note (Optional)</label>
                 <input
                   type="text"
-                  placeholder="e.g. Installment 1 / Bank transfer"
+                  placeholder="Note"
                   value={payNote}
                   onChange={(e) => setPayNote(e.target.value)}
                   className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"

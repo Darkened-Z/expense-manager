@@ -551,7 +551,6 @@ create policy "Allow anon access" on expense_sync
     <div className="space-y-6 w-full">
       <PageSectionHeader
         title="Settings & Security"
-        subtitle="Manage account login, PIN lock, backup & export, cloud auto-sync, and data reset"
         actions={
           onLogout ? (
             <button
@@ -611,11 +610,6 @@ create policy "Allow anon access" on expense_sync
             </div>
             <div>
               <h3 className="font-bold text-white text-sm">Change Account Password</h3>
-              <p className="text-xs text-zinc-400">
-                {pinUnlocked
-                  ? `Unlock with your 4-digit app PIN to set a new password for @${accountUsername}.`
-                  : `Update the password for @${accountUsername}. Set an app PIN to require one here.`}
-              </p>
             </div>
           </div>
 
@@ -758,10 +752,7 @@ create policy "Allow anon access" on expense_sync
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm">Create User Account (Separate Database)</h3>
-              <p className="text-xs text-zinc-400">
-                Create a username &amp; password for your friend. He logs in on the app URL and gets his own completely empty private database.
-              </p>
+              <h3 className="font-bold text-white text-sm">Create User Account</h3>
             </div>
           </div>
 
@@ -771,7 +762,7 @@ create policy "Allow anon access" on expense_sync
               <input
                 type="text"
                 required
-                placeholder="e.g. bilal"
+                placeholder="username"
                 value={newAccountUsername}
                 onChange={(e) => setNewAccountUsername(e.target.value)}
                 className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -841,9 +832,6 @@ create policy "Allow anon access" on expense_sync
             </div>
             <div>
               <h3 className="font-bold text-white text-sm">Security & App Passcode</h3>
-              <p className="text-xs text-zinc-400">
-                Protect your private finances and freelance clients from unauthorized viewing
-              </p>
             </div>
           </div>
 
@@ -978,8 +966,7 @@ create policy "Allow anon access" on expense_sync
             <User className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-white text-sm">Freelancer Profile & Display</h3>
-            <p className="text-xs text-zinc-400">Personalize your name and primary currency representation</p>
+            <h3 className="font-bold text-white text-sm">Profile & Display</h3>
           </div>
         </div>
 
@@ -1034,14 +1021,11 @@ create policy "Allow anon access" on expense_sync
             </label>
             <textarea
               rows={2}
-              placeholder="e.g. Meezan Bank • IBAN: PK36MEZN00... • Raast ID: 03001234567 • Title: Muhammad Z"
+              placeholder="Bank • IBAN • Raast ID"
               value={bankPayoutDetails}
               onChange={(e) => setBankPayoutDetails(e.target.value)}
               className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
             />
-            <span className="text-[10px] text-zinc-500 mt-0.5 block">
-              These details are automatically attached when you click &quot;WhatsApp&quot; on any pending client invoice.
-            </span>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">
@@ -1069,7 +1053,6 @@ create policy "Allow anon access" on expense_sync
           </div>
           <div>
             <h3 className="font-bold text-white text-sm">Reminders & Alerts</h3>
-            <p className="text-xs text-zinc-400">Configure reminder triggers for client invoices</p>
           </div>
         </div>
 
@@ -1135,22 +1118,21 @@ create policy "Allow anon access" on expense_sync
             <Download className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-white text-sm">App Installation (PC & Phone)</h3>
-            <p className="text-xs text-zinc-400">Install as a standalone native app on Windows, macOS, Android, and iOS</p>
+            <h3 className="font-bold text-white text-sm">App Installation</h3>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs text-zinc-300">
           <div className="p-3.5 rounded-none bg-[#161821] border border-[#22252f] space-y-1">
-            <div className="font-semibold text-white">Desktop (PC / Mac)</div>
+            <div className="font-semibold text-white">Desktop</div>
             <p className="text-[11px] text-zinc-400">
-              Click the Install icon in your browser URL bar (Chrome/Edge) to pin to your Windows taskbar or Mac Dock with standalone window mode.
+              Install icon in the browser URL bar (Chrome / Edge).
             </p>
           </div>
           <div className="p-3.5 rounded-none bg-[#161821] border border-[#22252f] space-y-1">
-            <div className="font-semibold text-white">Mobile (Phone / Tablet)</div>
+            <div className="font-semibold text-white">Mobile</div>
             <p className="text-[11px] text-zinc-400">
-              On iOS Safari tap <strong>Share → Add to Home Screen</strong>. On Android Chrome tap <strong>Install App</strong> for full offline capability.
+              iOS Safari: Share → Add to Home Screen. Android Chrome: Install App.
             </p>
           </div>
         </div>
@@ -1165,7 +1147,7 @@ create policy "Allow anon access" on expense_sync
             <div>
               <h3 className="font-bold text-white text-sm">Private, on-device data</h3>
               <p className="text-xs text-zinc-400 mt-0.5">
-                This app saves your finances in this browser on this device. It does not connect to a cloud database. Use Backup, Restore &amp; Export below to move your data yourself.
+                Saved in this browser only. Use Backup below to move it.
               </p>
             </div>
           </div>
@@ -1189,15 +1171,8 @@ create policy "Allow anon access" on expense_sync
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-white text-sm">Cross-Device Cloud Sync (Supabase)</h3>
-                <span className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-none bg-emerald-400" />
-                  Real-time
-                </span>
+                <h3 className="font-bold text-white text-sm">Cross-Device Cloud Sync</h3>
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Automatic, real-time background sync. Any changes on PC or phone sync seamlessly without manual pushes.
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
@@ -1259,7 +1234,7 @@ create policy "Allow anon access" on expense_sync
 
           <div>
             <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-              Vault ID (Multi-Profile / Workspace)
+              Vault ID
             </label>
             <input
               type="text"
@@ -1269,7 +1244,7 @@ create policy "Allow anon access" on expense_sync
               className="w-full sm:w-1/2 bg-[#161821] text-white font-mono text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
             />
             <p className="text-[10px] text-zinc-500 mt-1">
-              Default is &quot;main&quot;. Use the exact same Vault ID on your phone to access the same financial workspace.
+              Must match on every device.
             </p>
           </div>
 
@@ -1325,7 +1300,7 @@ create policy "Allow anon access" on expense_sync
                   title="Copy direct sync link for mobile device setup"
                 >
                   {copiedMobileLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Smartphone className="w-3.5 h-3.5 text-zinc-400" />}
-                  <span>{copiedMobileLink ? 'Copied Mobile Setup Link!' : 'Copy Mobile Setup Link'}</span>
+                  <span>{copiedMobileLink ? 'Copied!' : 'Copy Phone Link'}</span>
                 </button>
 
                 <button
@@ -1335,7 +1310,7 @@ create policy "Allow anon access" on expense_sync
                   title="Copy link for a friend to use on their phone with a 100% private local database (not connected to your database)"
                 >
                   {copiedFriendLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Smartphone className="w-3.5 h-3.5 text-emerald-400" />}
-                  <span>{copiedFriendLink ? 'Copied Friend Standalone Link!' : 'Share with Friend (Local DB Only)'}</span>
+                  <span>{copiedFriendLink ? 'Copied!' : 'Friend Link (Local)'}</span>
                 </button>
               </>
             )}
@@ -1375,7 +1350,7 @@ create policy "Allow anon access" on expense_sync
                 className="text-xs font-semibold text-white flex items-center gap-1.5 hover:text-emerald-400 transition-colors cursor-pointer"
               >
                 <Code className="w-3.5 h-3.5 text-emerald-400" />
-                <span>1-Minute Supabase Database Setup Guide</span>
+                <span>Supabase Setup</span>
                 {showSqlGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
               <button
@@ -1384,16 +1359,15 @@ create policy "Allow anon access" on expense_sync
                 className="text-[11px] font-medium text-zinc-300 hover:text-white bg-[#16181f] hover:bg-[#20232e] px-2.5 py-1 rounded-none border border-[#2c303d] flex items-center gap-1 transition-colors cursor-pointer"
               >
                 {copiedSql ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedSql ? 'Copied SQL!' : 'Copy SQL Script'}</span>
+                <span>{copiedSql ? 'Copied!' : 'Copy SQL'}</span>
               </button>
             </div>
 
             {showSqlGuide && (
               <div className="pt-2 text-xs text-zinc-400 space-y-2">
                 <ol className="list-decimal list-inside space-y-1">
-                  <li>Create a free account or project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline">supabase.com</a>.</li>
-                  <li>In your Supabase dashboard, click <strong>SQL Editor</strong> on the left.</li>
-                  <li>Click <strong>New Query</strong>, paste the script below, and click <strong>Run</strong>:</li>
+                  <li>Create a project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline">supabase.com</a>.</li>
+                  <li>Open <strong>SQL Editor</strong> → <strong>New Query</strong>, paste and run:</li>
                 </ol>
                 <pre className="p-3 rounded-none bg-[#0b0c0f] border border-[#22252f] text-[11px] text-zinc-300 font-mono overflow-x-auto select-all">
 {`-- Run once in Supabase SQL Editor:
@@ -1411,7 +1385,7 @@ create policy "Allow anon access" on expense_sync
   with check (true);`}
                 </pre>
                 <p className="text-[11px] text-zinc-500">
-                  4. Go to <strong>Project Settings &rarr; API</strong>, copy your <strong>Project URL</strong> and <strong>anon public key</strong>, and paste them into the fields above.
+                  3. Copy <strong>Project URL</strong> and <strong>anon key</strong> from Settings → API into the fields above.
                 </p>
               </div>
             )}
@@ -1483,7 +1457,6 @@ create policy "Allow anon access" on expense_sync
           </div>
           <div>
             <h3 className="font-bold text-white text-sm">Backup, Restore & Export</h3>
-            <p className="text-xs text-zinc-400">You fully own your data. Export backups or CSV spreadsheets anytime.</p>
           </div>
         </div>
 
@@ -1503,10 +1476,6 @@ create policy "Allow anon access" on expense_sync
               className="h-full bg-zinc-300 rounded-none transition-all duration-500"
               style={{ width: `${Math.max(1, parseFloat(storageStats.percentUsed))}%` }}
             />
-          </div>
-          <div className="text-[11px] text-zinc-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <span>Capacity: {storageStats.approximateCapacity} (~10+ years of daily use)</span>
-            <span className="text-zinc-400">Your backups stay in files you control</span>
           </div>
         </div>
 

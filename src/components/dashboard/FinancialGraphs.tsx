@@ -168,10 +168,7 @@ export const FinancialGraphs: React.FC<FinancialGraphsProps> = ({
 
           {!hasAnyCashflow ? (
             <div className="h-44 flex flex-col items-center justify-center text-center py-8">
-              <span className="text-xs text-zinc-400 font-medium">No cashflow recorded yet</span>
-              <span className="text-[10px] text-zinc-500 mt-0.5">
-                Add income or expense transactions to view your comparative monthly cashflow bars.
-              </span>
+              <span className="text-xs text-zinc-500">No cashflow yet</span>
             </div>
           ) : (
             <div className="h-48 flex items-end justify-between gap-3 sm:gap-6 pt-2 pb-2 px-1">

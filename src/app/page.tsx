@@ -1154,7 +1154,6 @@ export default function Home() {
             <div className="space-y-6 animate-in fade-in duration-200">
               <PageSectionHeader
                 title="Transactions Ledger"
-                subtitle="Search, filter, edit, and export your full transaction history"
                 actions={
                   <button
                     onClick={() => {
@@ -1173,6 +1172,7 @@ export default function Home() {
                 categories={categories}
                 wallets={wallets}
                 currencySymbol={settings.currencySymbol}
+                hideTitle
                 onEditTransaction={(tx) => {
                   setEditingTransaction(tx);
                   setAddTxModalType(tx.type);
