@@ -102,6 +102,31 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
   const nextMonthActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate.startsWith(nextMonthPrefix)
   );
+
+  // A monthly contract's next cycle is only created once the current one is
+  // settled, so the coming month looked half empty until then. Project the next
+  // occurrence of every open monthly contract into next month's schedule.
+  const projectNextMonthlyDue = (dueDate: string): string => {
+    const [year, month, day] = dueDate.split('-').map(Number);
+    const index = year * 12 + (month - 1) + 1;
+    const y = Math.floor(index / 12);
+    const m = (index % 12) + 1;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const d = Math.min(day, daysInMonth);
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  };
+
+  const nextMonthProjections = baseReminders
+    .filter(
+      (r) =>
+        r.frequency === 'monthly' &&
+        r.autoRenew !== false &&
+        r.status !== 'collected' &&
+        r.status !== 'ended'
+    )
+    .map((r) => ({ reminder: r, dueDate: projectNextMonthlyDue(r.dueDate) }))
+    .filter((p) => p.dueDate.startsWith(nextMonthPrefix))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const futureActive = baseReminders.filter(
     (r) => r.status !== 'collected' && r.status !== 'ended' && r.dueDate > endOfCurrentMonthStr
   );
@@ -224,6 +249,8 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
       if (!aDone) return a.dueDate.localeCompare(b.dueDate);
       return (b.collectedAt || b.dueDate).localeCompare(a.collectedAt || a.dueDate);
     });
+
+  const projectedForTab = filterTab === 'next_month' ? nextMonthProjections : [];
 
   // Calculate day difference for label
   const getDueLabel = (rem: PaymentReminder) => {
@@ -548,7 +575,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 filterTab === 'next_month' ? 'bg-[#20232e] text-white font-medium' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {`Next Month (${nextMonthLabel}) (${nextMonthActive.length})`}
+              {`Next Month (${nextMonthLabel}) (${nextMonthActive.length + nextMonthProjections.length})`}
             </button>
             <button
               onClick={() => setFilterTab('urgent')}
@@ -594,7 +621,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
 
         {/* Receivables Grid / Cards */}
         <div className="pt-4 space-y-3">
-          {filteredList.length === 0 ? (
+          {filteredList.length === 0 && projectedForTab.length === 0 ? (
             <div className="py-16 text-center text-zinc-500 text-xs">
               <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 mb-2" />
               {isPayablesMode
@@ -602,7 +629,8 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                 : "No receivable records in this view. You're completely up to date!"}
             </div>
           ) : (
-            filteredList.map((rem) => {
+            <>
+            {filteredList.map((rem) => {
               const dueInfo = getDueLabel(rem);
               const isCollected = rem.status === 'collected';
 
@@ -837,7 +865,33 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
                   </div>
                 </div>
               );
-            })
+            })}
+
+            {projectedForTab.map(({ reminder, dueDate }) => (
+              <div
+                key={`projected-${reminder.id}-${dueDate}`}
+                className="p-4 rounded-none border border-dashed border-[#2c303d] bg-[#14161d]"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        {reminder.type === 'payable' ? 'To Pay' : 'To Collect'}
+                      </span>
+                      <span className="font-bold text-zinc-300 text-sm truncate">{reminder.clientName}</span>
+                      <span className="text-[10px] font-mono text-zinc-500">{formatDateDDMMYYYY(dueDate)}</span>
+                    </div>
+                    <div className="text-xs text-zinc-500 truncate">{reminder.projectTitle}</div>
+                  </div>
+                  <div className="text-sm font-bold font-mono text-zinc-400 shrink-0">
+                    {reminder.amountType === 'variable' && reminder.amount === 0
+                      ? 'Variable'
+                      : `${currencySymbol}${formatCash(reminder.amount)}`}
+                  </div>
+                </div>
+              </div>
+            ))}
+            </>
           )}
         </div>
       </div>
