@@ -231,10 +231,6 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-3 pt-2.5 border-t border-[#1d2029] flex items-center justify-between text-[11px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                <span>View full transaction history</span>
-                <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400">→</span>
-              </div>
             </div>
           );
         })}
@@ -655,7 +651,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
               </div>
 
               {/* Account Financial Overview Grid */}
-              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#0d0f14]/50">
+              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#101218]">
                 <div className="bg-[#171922] p-3.5 rounded-none border border-[#22252f]">
                   <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider block">Current Balance</span>
                   <div className="text-lg sm:text-xl font-bold font-mono text-white mt-1">
@@ -804,7 +800,7 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
               </div>
 
               {/* Modal Footer */}
-              <div className="p-4 border-t border-[#22252f] bg-[#0d0f14]/50 flex justify-end">
+              <div className="p-4 border-t border-[#22252f] bg-[#101218] flex justify-end">
                 <button
                   type="button"
                   onClick={() => setSelectedWalletDetails(null)}

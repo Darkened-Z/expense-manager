@@ -101,8 +101,7 @@ export const DailyPulseCard: React.FC<DailyPulseCardProps> = ({
 
         {!hasData ? (
           <div className="h-20 flex flex-col items-center justify-center text-center border-t border-dashed border-[#22252f] pt-2">
-            <span className="text-xs text-zinc-500 font-medium">No spending activity this week</span>
-            <span className="text-[10px] text-zinc-600 mt-0.5">Purchases you record will trace your daily spending pulse</span>
+            <span className="text-xs text-zinc-500 font-medium">No spending this week</span>
           </div>
         ) : (
           <>

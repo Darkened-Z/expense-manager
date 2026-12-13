@@ -134,16 +134,9 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
       <div className="bg-[#12141a] border border-[#2c303d] rounded-none w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="p-5 border-b border-[#22252f] flex items-center justify-between bg-[#14161c]">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-white">
-              {loanToEdit ? 'Edit Loan Record' : isTaken ? 'Add Loan Taken (Borrowed)' : 'Add Loan Given (Lent)'}
-            </h3>
-            <p className="text-[11px] text-zinc-400 mt-0.5">
-              {isTaken
-                ? 'Money you borrowed and need to repay'
-                : 'Money you lent to someone that will be paid back'}
-            </p>
-          </div>
+          <h3 className="text-sm sm:text-base font-bold text-white">
+            {loanToEdit ? 'Edit Loan Record' : isTaken ? 'Add Loan Taken (Borrowed)' : 'Add Loan Given (Lent)'}
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -198,7 +191,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
               <input
                 type="text"
                 required
-                placeholder={isTaken ? 'e.g. Bilal / Bank' : 'e.g. Ahmed / Friend'}
+                placeholder={isTaken ? 'Lender name' : 'Borrower name'}
                 value={personName}
                 onChange={(e) => setPersonName(e.target.value)}
                 className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -285,14 +278,9 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
                   onChange={(e) => setAffectWalletOnCreate(e.target.checked)}
                   className="w-4 h-4 mt-0.5 rounded-none border-[#2c303d] bg-[#12141a] accent-white cursor-pointer shrink-0"
                 />
-                <span>
-                  <strong className="text-white block">
-                    {isTaken ? 'Add this loan amount to wallet balance' : 'Deduct this loan amount from wallet balance'}
-                  </strong>
-                  <span className="text-[11px] text-zinc-400">
-                    Uncheck if logging an older pre-existing loan whose cash already moved earlier.
-                  </span>
-                </span>
+                <strong className="text-white block">
+                  {isTaken ? 'Add this loan amount to wallet balance' : 'Deduct this loan amount from wallet balance'}
+                </strong>
               </label>
 
               {affectWalletOnCreate && (

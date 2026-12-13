@@ -68,13 +68,9 @@ export const PwaInstallPrompt: React.FC = () => {
         <div>
           <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
             <span>Install Expense Manager</span>
-            <span className="text-[10px] text-zinc-400 font-mono flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-none bg-emerald-400" />
-              Offline Ready
-            </span>
           </h4>
           <p className="text-[11px] text-zinc-400 mt-0.5 hidden xs:block">
-            Keep your finances on this device and open the app from your home screen
+            Add to your home screen for quick access
           </p>
         </div>
       </div>

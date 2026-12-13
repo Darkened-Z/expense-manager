@@ -201,7 +201,7 @@ export const PasscodeLockModal: React.FC<PasscodeLockModalProps> = ({
 
         {/* Error message */}
         {error && (
-          <div className="text-rose-400 text-xs font-medium mb-4 flex items-center justify-center gap-1.5 animate-pulse">
+          <div className="text-rose-400 text-xs font-medium mb-4 flex items-center justify-center gap-1.5">
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>{error}</span>
           </div>

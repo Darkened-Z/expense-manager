@@ -291,23 +291,6 @@ export const LoansView: React.FC<LoansViewProps> = ({
             />
           )}
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div className="p-3 bg-[#0d241b] border border-emerald-800 flex items-center justify-between">
-            <span className="text-emerald-300">
-              {directionFilter === 'taken' ? 'Repaid' : directionFilter === 'given' ? 'Recovered' : 'Paid / Recovered'}
-            </span>
-            <span className="font-mono font-bold text-emerald-300">
-              {currencySymbol}{formatCash(scopedPaid)} ({scopedPaidPct}%)
-            </span>
-          </div>
-          <div className="p-3 bg-[#241c0d] border border-amber-800 flex items-center justify-between">
-            <span className="text-amber-300">Remaining Left</span>
-            <span className="font-mono font-bold text-amber-300">
-              {currencySymbol}{formatCash(scopedRemaining)} ({scopedRemainingPct}%)
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Filters & Search */}
@@ -364,9 +347,8 @@ export const LoansView: React.FC<LoansViewProps> = ({
 
       {/* Loan Records List */}
       {filteredLoans.length === 0 ? (
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-10 text-center space-y-1">
-          <div className="text-sm font-semibold text-white">No loans yet</div>
-          <p className="text-xs text-zinc-500">Add a loan to track repayments and due dates.</p>
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-10 text-center">
+          <div className="text-sm font-semibold text-white">No loans</div>
         </div>
       ) : (
         <div className="space-y-3">

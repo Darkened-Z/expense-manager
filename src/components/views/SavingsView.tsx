@@ -209,26 +209,8 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
             <div className="p-2 rounded-none bg-[#241c0d] border border-amber-800 text-amber-400">
               <StickyNote className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white tracking-wide">Simple Savings</h3>
-              <p className="text-[11px] text-zinc-400">Quick savings entries with simple notes — unrelated to any goals</p>
-            </div>
+            <h3 className="text-sm font-bold text-white tracking-wide">Simple Savings</h3>
           </div>
-
-          <button
-            onClick={() => {
-              setSimpleError(null);
-              setSimpleAmount('');
-              setSimpleNote('');
-              setSimpleWalletId('');
-              setSimpleDate(new Date().toISOString().split('T')[0]);
-              setShowSimpleSavingModal(true);
-            }}
-            className="h-8 self-start sm:self-auto text-xs text-zinc-200 hover:text-white flex items-center gap-1.5 font-medium bg-[#181b23] hover:bg-[#20242f] px-3 rounded-none border border-[#2c303d] transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Simple Saving</span>
-          </button>
         </div>
 
         {simpleSavings.length === 0 ? (
@@ -298,38 +280,17 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
             <div className="p-2 rounded-none bg-[#16181f] border border-[#22252f] text-zinc-400">
               <Target className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white tracking-wide">Target Savings Goals</h3>
-              <p className="text-[11px] text-zinc-400">Structured financial safety nets with percentage tracking</p>
-            </div>
+            <h3 className="text-sm font-bold text-white tracking-wide">Target Savings Goals</h3>
           </div>
-
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="h-8 text-xs text-zinc-200 hover:text-white flex items-center gap-1.5 font-medium bg-[#181b23] hover:bg-[#20242f] px-3 rounded-none border border-[#2c303d] transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Goal</span>
-          </button>
         </div>
 
       {/* Goals Grid or Empty State */}
       {savingsGoals.length === 0 ? (
-        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-12 text-center max-w-xl mx-auto">
-          <div className="w-12 h-12 rounded-none bg-[#16181f] border border-[#2c303d] flex items-center justify-center mx-auto text-zinc-400 mb-4">
-            <PiggyBank className="w-6 h-6 stroke-[1.75]" />
+        <div className="bg-[#12141a] border border-[#22252f] rounded-none p-10 text-center max-w-xl mx-auto">
+          <div className="w-10 h-10 rounded-none bg-[#16181f] border border-[#2c303d] flex items-center justify-center mx-auto text-zinc-400 mb-3">
+            <PiggyBank className="w-5 h-5 stroke-[1.75]" />
           </div>
-          <h3 className="text-base font-semibold text-white">No Savings Goals Yet</h3>
-          <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
-            Establish financial safety nets, tax buffers, or equipment reserve funds. Track progress as you deposit capital.
-          </p>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs rounded-none transition-colors"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Create Your First Goal</span>
-          </button>
+          <h3 className="text-sm font-semibold text-white">No savings goals</h3>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -767,7 +728,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
               </div>
 
               {/* Progress & Financial Overview */}
-              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#0d0f14]/50">
+              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#101218]">
                 <div className="bg-[#171922] p-3.5 rounded-none border border-[#22252f]">
                   <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider block">Current Saved</span>
                   <div className="text-lg sm:text-xl font-bold font-mono text-white mt-1">
@@ -853,7 +814,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
               </div>
 
               {/* Modal Footer / Actions */}
-              <div className="p-4 border-t border-[#22252f] bg-[#0d0f14]/50 flex items-center justify-between gap-2">
+              <div className="p-4 border-t border-[#22252f] bg-[#101218] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {

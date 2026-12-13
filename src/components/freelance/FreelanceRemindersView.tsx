@@ -624,9 +624,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
           {filteredList.length === 0 && projectedForTab.length === 0 ? (
             <div className="py-16 text-center text-zinc-500 text-xs">
               <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 mb-2" />
-              {isPayablesMode
-                ? "No payable records in this view. You're completely up to date!"
-                : "No receivable records in this view. You're completely up to date!"}
+              {isPayablesMode ? 'No payables.' : 'No receivables.'}
             </div>
           ) : (
             <>
@@ -1224,7 +1222,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
               </div>
 
               {/* Obligation & Status Highlights */}
-              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#0d0f14]/50">
+              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#101218]">
                 <div className="bg-[#171922] p-3.5 rounded-none border border-[#22252f]">
                   <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider block">Current Obligation</span>
                   <div className="text-lg sm:text-xl font-bold font-mono text-white mt-1">
@@ -1398,7 +1396,7 @@ export const FreelanceRemindersView: React.FC<FreelanceRemindersViewProps> = ({
               </div>
 
               {/* Modal Footer */}
-              <div className="p-4 border-t border-[#22252f] bg-[#0d0f14]/50 flex justify-end">
+              <div className="p-4 border-t border-[#22252f] bg-[#101218] flex justify-end">
                 <button
                   type="button"
                   onClick={() => setSelectedReminderDetails(null)}

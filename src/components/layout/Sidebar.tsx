@@ -117,7 +117,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div>
               <span className="font-semibold tracking-wide text-sm text-white">Expense Manager</span>
-              <span className="block text-[10px] text-zinc-500 font-mono tracking-tight">FREELANCE SUITE</span>
             </div>
           </div>
           <button

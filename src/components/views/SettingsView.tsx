@@ -1178,7 +1178,7 @@ create policy "Allow anon access" on expense_sync
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
             {isConfigured ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-                <span className="w-1.5 h-1.5 rounded-none bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-none bg-emerald-400" />
                 <span>Auto-Sync Active</span>
               </span>
             ) : (

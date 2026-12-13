@@ -482,13 +482,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             </label>
             <input
               type="text"
-              placeholder={
-                type === 'expense'
-                  ? 'e.g. Figma Subscription, Coffee, Uber'
-                  : type === 'income'
-                  ? 'e.g. Website Milestone 1, Retainer'
-                  : 'e.g. Money from Amma, Family gift, Personal deposit'
-              }
+              placeholder={type === 'deposit' ? 'Source / description' : 'Title'}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -503,7 +497,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             </label>
             <input
               type="text"
-              placeholder={type === 'deposit' ? 'e.g. Amma, Friend, Personal Account' : 'e.g. Apex Studio, Apple, Starbucks'}
+              placeholder={type === 'deposit' ? 'Person / Source' : 'Client / Vendor'}
               value={clientOrPayer}
               onChange={(e) => setClientOrPayer(e.target.value)}
               className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -539,7 +533,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                   className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3 stroke-[2.5]" />
-                  <span>+ Add</span>
+                  <span>Add</span>
                 </button>
               </div>
 
@@ -581,7 +575,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                     <input
                       type="text"
                       autoFocus
-                      placeholder="Fuel, Rent..."
+                      placeholder="Category name"
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       onKeyDown={(e) => {
@@ -699,7 +693,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 p-3.5 rounded-none border border-dashed border-[#353a4a] hover:border-[#52596e] bg-[#161821]/50 hover:bg-[#161821] transition-all cursor-pointer">
+              <label className="flex items-center justify-center gap-2 p-3.5 rounded-none border border-dashed border-[#353a4a] hover:border-[#52596e] bg-[#161821] hover:bg-[#1a1d27] transition-all cursor-pointer">
                 <Camera className="w-4 h-4 text-zinc-400" />
                 <span className="text-xs font-medium text-zinc-300">
                   {isUploadingImage ? 'Compressing photo...' : 'Snap or Upload Receipt / Bill Photo'}

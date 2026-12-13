@@ -204,7 +204,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           <div className="space-y-3 pt-1">
             {sortedClients.length === 0 ? (
               <div className="text-xs text-zinc-500 py-6 text-center">
-                Collect payments from receivables to see top client analytics.
+                No client revenue recorded.
               </div>
             ) : (
               sortedClients.map((c, i) => (

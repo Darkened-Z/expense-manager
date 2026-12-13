@@ -77,35 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const selectedWallet = wallets.find((w) => w.id === selectedWalletId);
 
-  const getPageTitle = () => {
-    switch (currentTab) {
-      case 'dashboard':
-        return { title: 'Dashboard', sub: "Performance summary" };
-      case 'transactions':
-        return { title: 'Transactions', sub: "Ledger overview" };
-      case 'receivables':
-      case 'reminders':
-        return { title: 'Cash Receivable', sub: 'Client invoices, milestones & incoming retainers' };
-      case 'payables':
-        return { title: 'Cash Payable', sub: 'Salaries, rent, utilities & vendor bills' };
-      case 'loans':
-        return { title: 'Loans (Taken & Given)', sub: 'Borrowed funds, lent cash & partial repayments' };
-      case 'savings':
-        return { title: 'Savings & Goals', sub: 'Dedicated reserve targets & fund allocation' };
-      case 'wallets':
-        return { title: 'Wallets & Accounts', sub: 'Multi-currency balances' };
-      case 'categories':
-        return { title: 'Categories & Sources', sub: 'Expense categories and income sources' };
-      case 'insights':
-        return { title: 'Financial Insights', sub: 'Cashflow analytics' };
-      case 'settings':
-        return { title: 'Settings & Security', sub: 'Passcode & preferences' };
-      default:
-        return { title: 'Expense Manager', sub: 'Overview' };
-    }
-  };
-
-  const { title, sub } = getPageTitle();
+  const isDashboard = currentTab === 'dashboard';
 
   return (
     <header className="border-b border-[#22252f] bg-[#090a0c] sticky top-0 z-30 w-full">
@@ -136,8 +108,15 @@ export const Header: React.FC<HeaderProps> = ({
               <img src="/logo.png" alt="Logo" className="w-full h-full object-cover" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight truncate">{title}</h1>
-              <p className="text-[11px] text-zinc-400 hidden sm:block leading-tight mt-0.5 truncate">{sub}</p>
+              {isDashboard ? (
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight truncate">
+                  Dashboard
+                </h1>
+              ) : (
+                <span className="md:hidden text-sm font-bold tracking-tight text-white leading-tight truncate block">
+                  Expense Manager
+                </span>
+              )}
             </div>
           </div>
 

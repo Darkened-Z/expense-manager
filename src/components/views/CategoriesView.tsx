@@ -335,10 +335,6 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   </div>
                 )}
 
-                <div className="mt-3 pt-2.5 border-t border-[#1d2029] flex items-center justify-between text-[11px] text-zinc-500 group-hover:text-zinc-300 transition-colors">
-                  <span>View category transactions</span>
-                  <span className="group-hover:translate-x-0.5 transition-transform font-mono text-sky-400">→</span>
-                </div>
               </div>
             );
           })}
@@ -410,7 +406,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 </label>
                 <input
                   type="text"
-                  placeholder={activeTab === 'expense' ? 'e.g. Groceries & Dining, Fuel, Utilities' : 'e.g. Retainer, Royalty, Salary'}
+                  placeholder={activeTab === 'expense' ? 'Category name' : 'Source name'}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
@@ -518,7 +514,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               </div>
 
               {/* Financial Metrics */}
-              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#0d0f14]/50">
+              <div className="p-5 sm:p-6 border-b border-[#2c303d] grid grid-cols-3 gap-3 bg-[#101218]">
                 {selectedCategoryDetails.type === 'expense' ? (
                   <>
                     <div className="bg-[#171922] p-3.5 rounded-none border border-[#22252f]">
@@ -685,7 +681,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               </div>
 
               {/* Modal Footer */}
-              <div className="p-4 border-t border-[#22252f] bg-[#0d0f14]/50 flex justify-end">
+              <div className="p-4 border-t border-[#22252f] bg-[#101218] flex justify-end">
                 <button
                   type="button"
                   onClick={() => setSelectedCategoryDetails(null)}
