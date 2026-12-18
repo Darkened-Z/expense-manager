@@ -53,6 +53,7 @@ export interface Transaction {
   token?: string;
   reminderId?: string;
   frequency?: PaymentFrequency;
+  countInIncome?: boolean;
   originalAmount?: number;
   originalCurrency?: string;
   exchangeRate?: number;

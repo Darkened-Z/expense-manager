@@ -1,3 +1,5 @@
+import { Transaction } from '@/types';
+
 /**
  * Date formatting utilities for standard DD/MM/YYYY representation
  */
@@ -73,4 +75,18 @@ export function formatCurrency(amount?: number | null, symbol: string = 'Rs. '):
     return `-${symbol}${formatCash(Math.abs(val))}`;
   }
   return `${symbol}${formatCash(val)}`;
+}
+
+/**
+ * Returns true if a transaction counts as earned/counted Income (regular income or an Add Money entry toggled to Count as Income).
+ */
+export function isIncomeTx(t: Pick<Transaction, 'type' | 'countInIncome'>): boolean {
+  return t.type === 'income' || (t.type === 'deposit' && Boolean(t.countInIncome));
+}
+
+/**
+ * Returns true if a transaction is a personal/non-income Add Money deposit (random family money, etc.).
+ */
+export function isPersonalDepositTx(t: Pick<Transaction, 'type' | 'countInIncome'>): boolean {
+  return t.type === 'deposit' && !t.countInIncome;
 }

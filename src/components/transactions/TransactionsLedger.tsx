@@ -26,7 +26,7 @@ import {
   PlusCircle,
 } from 'lucide-react';
 import { Transaction, Category, Wallet } from '@/types';
-import { formatDateTimeDDMMYYYY, formatCash } from '@/lib/formatters';
+import { formatDateTimeDDMMYYYY, formatCash, isIncomeTx } from '@/lib/formatters';
 import { formatForeignAmount } from '@/lib/currencies';
 import { ReceiptLightboxModal } from '@/components/modals/ReceiptLightboxModal';
 
@@ -83,7 +83,11 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
   };
 
   const filteredTransactions = transactions.filter((t) => {
-    if (selectedType !== 'all' && t.type !== selectedType) return false;
+    if (selectedType === 'income') {
+      if (!isIncomeTx(t)) return false;
+    } else if (selectedType !== 'all' && t.type !== selectedType) {
+      return false;
+    }
     if (selectedCategory !== 'all' && t.categoryId !== selectedCategory) return false;
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
@@ -243,7 +247,11 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                           {wallet?.name || 'Account'} → {destWallet.name}
                         </span>
                       ) : isDeposit ? (
-                        <span className="text-purple-300 font-medium">Personal / Added Money</span>
+                        tx.countInIncome ? (
+                          <span className="text-emerald-400 font-medium">Added · In Income</span>
+                        ) : (
+                          <span className="text-purple-300 font-medium">Personal / Added Money</span>
+                        )
                       ) : (
                         <span className="text-zinc-400 font-medium">{cat?.name || 'Uncategorized'}</span>
                       )}
@@ -363,7 +371,7 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                   >
                     <td className="py-3.5 px-5 font-mono font-bold text-sm">
                       <div className="flex flex-col">
-                        <span className={isTransfer ? 'text-sky-300' : isDeposit ? 'text-purple-300' : isExpense ? 'text-zinc-200' : 'text-emerald-400'}>
+                        <span className={isTransfer ? 'text-sky-300' : isDeposit && !tx.countInIncome ? 'text-purple-300' : isExpense ? 'text-zinc-200' : 'text-emerald-400'}>
                           {isTransfer ? '' : isExpense ? '-' : '+'}{currencySymbol}{formatCash(tx.amount)}
                         </span>
                         {tx.originalCurrency && tx.originalCurrency !== 'PKR' && tx.originalAmount && (
@@ -379,10 +387,17 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                           {wallet?.name || 'Account'} → {destWallet.name}
                         </span>
                       ) : isDeposit ? (
-                        <span className="inline-flex items-center gap-1.5 text-purple-300 font-medium text-xs">
-                          <span className="w-1.5 h-1.5 rounded-none bg-purple-400 shrink-0" />
-                          Personal Inflow
-                        </span>
+                        tx.countInIncome ? (
+                          <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium text-xs">
+                            <span className="w-1.5 h-1.5 rounded-none bg-emerald-400 shrink-0" />
+                            Income (Added)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-purple-300 font-medium text-xs">
+                            <span className="w-1.5 h-1.5 rounded-none bg-purple-400 shrink-0" />
+                            Personal Inflow
+                          </span>
+                        )
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-zinc-400 text-xs">
                           <span className="w-1.5 h-1.5 rounded-none bg-zinc-500 shrink-0" />
@@ -398,10 +413,17 @@ export const TransactionsLedger: React.FC<TransactionsLedgerProps> = ({
                             <span>Transfer</span>
                           </span>
                         ) : isDeposit ? (
-                          <span className="inline-flex items-center gap-1.5 text-purple-400 font-medium">
-                            <PlusCircle className="w-3.5 h-3.5 text-purple-400" />
-                            <span>Added Money</span>
-                          </span>
+                          tx.countInIncome ? (
+                            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+                              <PlusCircle className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Added (Income)</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-purple-400 font-medium">
+                              <PlusCircle className="w-3.5 h-3.5 text-purple-400" />
+                              <span>Added Money</span>
+                            </span>
+                          )
                         ) : isExpense ? (
                           <span className="inline-flex items-center gap-1.5 text-rose-400 font-medium">
                             <ArrowDownLeft className="w-3.5 h-3.5 text-rose-400" />

@@ -3,7 +3,7 @@
 import React from 'react';
 import { ArrowUpRight, ArrowDownLeft, Wallet, TrendingUp, Clock } from 'lucide-react';
 import { Transaction, PaymentReminder, Wallet as WalletType, Category } from '@/types';
-import { formatCash, formatCurrency } from '@/lib/formatters';
+import { formatCash, formatCurrency, isIncomeTx, isPersonalDepositTx } from '@/lib/formatters';
 
 interface MetricsBarProps {
   transactions: Transaction[];
@@ -29,11 +29,11 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
     .reduce((sum, t) => sum + t.amount, 0);
 
   const totalReceived = transactions
-    .filter((t) => t.type === 'income')
+    .filter(isIncomeTx)
     .reduce((sum, t) => sum + t.amount, 0);
 
   const totalAdded = transactions
-    .filter((t) => t.type === 'deposit')
+    .filter(isPersonalDepositTx)
     .reduce((sum, t) => sum + t.amount, 0);
 
   const now = new Date();
@@ -116,7 +116,7 @@ export const MetricsBar: React.FC<MetricsBarProps> = ({
             {currencySymbol}{formatCash(totalReceived)}
           </div>
           <div className="text-[10px] text-zinc-500 mt-1 font-mono truncate">
-            {transactions.filter((t) => t.type === 'income').length} earnings records
+            {transactions.filter(isIncomeTx).length} earnings records
           </div>
         </div>
       </div>

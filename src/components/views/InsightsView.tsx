@@ -3,7 +3,7 @@
 import React from 'react';
 import { TrendingUp, TrendingDown, Target, ShieldCheck, DollarSign, PieChart, Users } from 'lucide-react';
 import { Transaction, PaymentReminder, Category, Wallet } from '@/types';
-import { formatCash, formatCurrency } from '@/lib/formatters';
+import { formatCash, formatCurrency, isIncomeTx } from '@/lib/formatters';
 import { CashflowRunwaySection } from '@/components/dashboard/CashflowRunwaySection';
 import { PageSectionHeader } from '@/components/ui/PageSectionHeader';
 
@@ -23,7 +23,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   currencySymbol,
 }) => {
   const totalIncome = transactions
-    .filter((t) => t.type === 'income')
+    .filter(isIncomeTx)
     .reduce((sum, t) => sum + t.amount, 0);
 
   const totalExpense = transactions
@@ -84,7 +84,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   // Top clients by revenue
   const clientRevenue: Record<string, number> = {};
   transactions
-    .filter((t) => t.type === 'income' && t.clientOrPayer)
+    .filter((t) => isIncomeTx(t) && t.clientOrPayer)
     .forEach((t) => {
       const client = t.clientOrPayer!;
       clientRevenue[client] = (clientRevenue[client] || 0) + t.amount;

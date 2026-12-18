@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Transaction } from '@/types';
-import { formatCash } from '@/lib/formatters';
+import { formatCash, isIncomeTx, isPersonalDepositTx } from '@/lib/formatters';
 
 interface TransactionOverviewChartProps {
   transactions: Transaction[];
@@ -25,7 +25,13 @@ export const TransactionOverviewChart: React.FC<TransactionOverviewChartProps> =
   const monthlyData = months.map((m, idx) => {
     // Generate realistic data mapping from actual transactions + baseline for visualization
     const txMatches = transactions.filter((t) => {
-      if (t.type !== chartType) return false;
+      if (chartType === 'income') {
+        if (!isIncomeTx(t)) return false;
+      } else if (chartType === 'deposit') {
+        if (!isPersonalDepositTx(t)) return false;
+      } else if (t.type !== chartType) {
+        return false;
+      }
       const d = new Date(t.date);
       return !isNaN(d.getTime()) && d.getMonth() === idx;
     });

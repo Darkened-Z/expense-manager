@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { BarChart3, TrendingUp, PieChart, Layers } from 'lucide-react';
 import { Transaction, Category } from '@/types';
-import { formatCash } from '@/lib/formatters';
+import { formatCash, isIncomeTx, isPersonalDepositTx } from '@/lib/formatters';
 
 interface FinancialGraphsProps {
   transactions: Transaction[];
@@ -36,8 +36,8 @@ export const FinancialGraphs: React.FC<FinancialGraphsProps> = ({
       return !isNaN(d.getTime()) && d.getMonth() === monthIndex && d.getFullYear() === year;
     });
 
-    const incomeSum = txMatches.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-    const addedSum = txMatches.filter((t) => t.type === 'deposit').reduce((s, t) => s + t.amount, 0);
+    const incomeSum = txMatches.filter(isIncomeTx).reduce((s, t) => s + t.amount, 0);
+    const addedSum = txMatches.filter(isPersonalDepositTx).reduce((s, t) => s + t.amount, 0);
     const totalInflow = incomeSum + addedSum;
     const expenseSum = txMatches.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
 
@@ -92,7 +92,7 @@ export const FinancialGraphs: React.FC<FinancialGraphsProps> = ({
   // Income sources breakdown
   const incomeSources = categories.filter(c => c.type === 'income');
   const incomeRevenue: Record<string, number> = {};
-  transactions.filter(t => t.type === 'income').forEach(t => {
+  transactions.filter(isIncomeTx).forEach(t => {
     incomeRevenue[t.categoryId] = (incomeRevenue[t.categoryId] || 0) + t.amount;
   });
   const totalInc = Object.values(incomeRevenue).reduce((s, v) => s + v, 0) || 1;

@@ -34,6 +34,7 @@ interface AddTransactionModalProps {
     notes?: string;
     token?: string;
     frequency?: 'once' | 'monthly';
+    countInIncome?: boolean;
     createReminder?: boolean;
     originalAmount?: number;
     originalCurrency?: string;
@@ -77,6 +78,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [time, setTime] = useState<string>('');
   const [token, setToken] = useState<string>('PKR');
   const [frequency, setFrequency] = useState<'once' | 'monthly'>('once');
+  const [countInIncome, setCountInIncome] = useState<boolean>(false);
   const [createReminder, setCreateReminder] = useState<boolean>(false);
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
@@ -128,6 +130,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         setTime(transactionToEdit.time || new Date().toTimeString().slice(0, 5));
         setToken(transactionToEdit.token || 'PKR');
         setFrequency(transactionToEdit.frequency || 'once');
+        setCountInIncome(Boolean(transactionToEdit.countInIncome));
         setCreateReminder(false);
         setAttachmentUrl(transactionToEdit.attachmentUrl || null);
         setNotes(transactionToEdit.notes || '');
@@ -144,6 +147,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         setAttachmentUrl(null);
         setError(null);
         setFrequency('once');
+        setCountInIncome(false);
         setCreateReminder(false);
 
         // Default date & time to right now
@@ -211,6 +215,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         time,
         token,
         frequency,
+        countInIncome: type === 'deposit' ? countInIncome : undefined,
         notes: notes.trim() || undefined,
         originalAmount: currency !== 'PKR' ? parsedInputAmount : undefined,
         originalCurrency: currency !== 'PKR' ? currency : undefined,
@@ -230,6 +235,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         time,
         token,
         frequency,
+        countInIncome: type === 'deposit' ? countInIncome : undefined,
         createReminder: frequency === 'monthly' ? createReminder : false,
         notes: notes.trim() || undefined,
         originalAmount: currency !== 'PKR' ? parsedInputAmount : undefined,
@@ -363,6 +369,44 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               <span>Add Money</span>
             </button>
           </div>
+
+          {/* Add Money Mode Toggle: Personal/Family Cash vs Count as Income */}
+          {type === 'deposit' && (
+            <div className="bg-[#161821] p-3 rounded-none border border-[#2c303d] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-zinc-300">
+                  Count in Income?
+                </span>
+                <span className="text-[10px] font-mono text-zinc-400">
+                  {countInIncome ? 'Added to Income' : 'Personal / Family Cash'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#12141a] p-1 border border-[#22252f]">
+                <button
+                  type="button"
+                  onClick={() => setCountInIncome(false)}
+                  className={`py-1.5 text-xs font-medium rounded-none cursor-pointer border ${
+                    !countInIncome
+                      ? 'bg-[#241638] text-purple-200 border-purple-700'
+                      : 'text-zinc-400 hover:text-zinc-200 border-transparent'
+                  }`}
+                >
+                  Personal / Family
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCountInIncome(true)}
+                  className={`py-1.5 text-xs font-medium rounded-none cursor-pointer border ${
+                    countInIncome
+                      ? 'bg-[#0d241b] text-emerald-300 border-emerald-800'
+                      : 'text-zinc-400 hover:text-zinc-200 border-transparent'
+                  }`}
+                >
+                  Count as Income
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Amount and Multi-Currency Converter */}
           <div className="space-y-3">
