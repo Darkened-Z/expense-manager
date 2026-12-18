@@ -85,17 +85,27 @@ export interface PersonAccountSummary {
   openPayablesAmount: number;
   openReceivablesCount: number;
   openPayablesCount: number;
+  scheduledReceivablesAmount: number;
+  scheduledPayablesAmount: number;
+  scheduledReceivablesCount: number;
+  scheduledPayablesCount: number;
   monthlyPlansCount: number;
   loansGivenRemaining: number;
   loansTakenRemaining: number;
   openLoansCount: number;
   totalOwedToYou: number;
   totalYouOwe: number;
-  netStanding: number; // > 0 owes you, < 0 you owe
+  netStanding: number; // > 0 owes you now, < 0 you owe now (excludes future months)
   totalReceived: number;
   totalPaid: number;
   extraTransactionsCount: number;
   lastActivityDate: string;
+}
+
+function getEndOfCurrentMonthYMD(): string {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
 }
 
 export function computePersonAccountSummary(
@@ -131,10 +141,16 @@ export function computePersonAccountSummary(
       return b.takenOrGivenDate.localeCompare(a.takenOrGivenDate);
     });
 
+  const endOfCurrentMonthStr = getEndOfCurrentMonthYMD();
+
   let openReceivablesAmount = 0;
   let openReceivablesCount = 0;
   let openPayablesAmount = 0;
   let openPayablesCount = 0;
+  let scheduledReceivablesAmount = 0;
+  let scheduledReceivablesCount = 0;
+  let scheduledPayablesAmount = 0;
+  let scheduledPayablesCount = 0;
   const monthlySeries = new Set<string>();
 
   for (const r of reminders) {
@@ -143,12 +159,23 @@ export function computePersonAccountSummary(
       monthlySeries.add(r.seriesId || `${r.type || 'receivable'}:${r.projectTitle}`);
     }
     if (!isOpen) continue;
+    const isFutureMonth = r.dueDate > endOfCurrentMonthStr;
     if (r.type === 'payable') {
-      openPayablesAmount += r.amount || 0;
-      openPayablesCount += 1;
+      if (isFutureMonth) {
+        scheduledPayablesAmount += r.amount || 0;
+        scheduledPayablesCount += 1;
+      } else {
+        openPayablesAmount += r.amount || 0;
+        openPayablesCount += 1;
+      }
     } else {
-      openReceivablesAmount += r.amount || 0;
-      openReceivablesCount += 1;
+      if (isFutureMonth) {
+        scheduledReceivablesAmount += r.amount || 0;
+        scheduledReceivablesCount += 1;
+      } else {
+        openReceivablesAmount += r.amount || 0;
+        openReceivablesCount += 1;
+      }
     }
   }
 
@@ -195,6 +222,10 @@ export function computePersonAccountSummary(
     openPayablesAmount,
     openReceivablesCount,
     openPayablesCount,
+    scheduledReceivablesAmount,
+    scheduledPayablesAmount,
+    scheduledReceivablesCount,
+    scheduledPayablesCount,
     monthlyPlansCount: monthlySeries.size,
     loansGivenRemaining,
     loansTakenRemaining,

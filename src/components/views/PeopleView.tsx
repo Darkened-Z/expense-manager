@@ -701,22 +701,28 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
         {/* Account Balance Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4">
-            <div className="text-[11px] font-medium text-zinc-400">Open Receivable</div>
+            <div className="text-[11px] font-medium text-zinc-400">Due Receivable</div>
             <div className="text-lg font-bold font-mono text-emerald-400 mt-1">
               {currencySymbol}{formatCash(selectedSummary.openReceivablesAmount)}
             </div>
             <div className="text-[11px] text-zinc-500 mt-0.5">
-              {selectedSummary.openReceivablesCount} pending item(s)
+              {selectedSummary.openReceivablesCount} due
+              {selectedSummary.scheduledReceivablesAmount > 0
+                ? ` · ${currencySymbol}${formatCash(selectedSummary.scheduledReceivablesAmount)} next month`
+                : ''}
             </div>
           </div>
 
           <div className="bg-[#12141a] border border-[#22252f] rounded-none p-4">
-            <div className="text-[11px] font-medium text-zinc-400">Open Payable</div>
+            <div className="text-[11px] font-medium text-zinc-400">Due Payable</div>
             <div className="text-lg font-bold font-mono text-rose-400 mt-1">
               {currencySymbol}{formatCash(selectedSummary.openPayablesAmount)}
             </div>
             <div className="text-[11px] text-zinc-500 mt-0.5">
-              {selectedSummary.openPayablesCount} pending item(s)
+              {selectedSummary.openPayablesCount} due
+              {selectedSummary.scheduledPayablesAmount > 0
+                ? ` · ${currencySymbol}${formatCash(selectedSummary.scheduledPayablesAmount)} next month`
+                : ''}
             </div>
           </div>
 
@@ -1311,9 +1317,16 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                         {s.monthlyPlansCount} monthly
                       </span>
                     )}
-                    <span className="px-1.5 py-0.5 bg-[#16181f] text-zinc-300 border border-[#2c303d]">
-                      {s.reminders.length} dues
-                    </span>
+                    {s.openReceivablesCount + s.openPayablesCount > 0 && (
+                      <span className="px-1.5 py-0.5 bg-[#241c0d] text-amber-300 border border-amber-800">
+                        {s.openReceivablesCount + s.openPayablesCount} due
+                      </span>
+                    )}
+                    {s.scheduledReceivablesCount + s.scheduledPayablesCount > 0 && (
+                      <span className="px-1.5 py-0.5 bg-[#16181f] text-zinc-400 border border-[#2c303d]">
+                        {s.scheduledReceivablesCount + s.scheduledPayablesCount} next mo
+                      </span>
+                    )}
                     <span className="px-1.5 py-0.5 bg-[#16181f] text-zinc-300 border border-[#2c303d]">
                       {s.transactions.length} txs
                     </span>
@@ -1328,7 +1341,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                   <div className="space-y-1 text-xs pt-1">
                     {s.openReceivablesAmount > 0 && (
                       <div className="flex items-center justify-between text-zinc-400">
-                        <span>Receivable</span>
+                        <span>Due Receivable</span>
                         <span className="font-mono text-emerald-400 font-semibold">
                           +{currencySymbol}{formatCash(s.openReceivablesAmount)}
                         </span>
@@ -1336,9 +1349,25 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                     )}
                     {s.openPayablesAmount > 0 && (
                       <div className="flex items-center justify-between text-zinc-400">
-                        <span>Payable</span>
+                        <span>Due Payable</span>
                         <span className="font-mono text-rose-400 font-semibold">
                           -{currencySymbol}{formatCash(s.openPayablesAmount)}
+                        </span>
+                      </div>
+                    )}
+                    {s.scheduledReceivablesAmount > 0 && (
+                      <div className="flex items-center justify-between text-zinc-500">
+                        <span>Next Month</span>
+                        <span className="font-mono text-zinc-400">
+                          +{currencySymbol}{formatCash(s.scheduledReceivablesAmount)}
+                        </span>
+                      </div>
+                    )}
+                    {s.scheduledPayablesAmount > 0 && (
+                      <div className="flex items-center justify-between text-zinc-500">
+                        <span>Next Month</span>
+                        <span className="font-mono text-zinc-400">
+                          -{currencySymbol}{formatCash(s.scheduledPayablesAmount)}
                         </span>
                       </div>
                     )}
