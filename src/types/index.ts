@@ -1,4 +1,17 @@
 export type TransactionType = 'expense' | 'income' | 'transfer' | 'deposit';
+export type PersonRole = 'client' | 'vendor' | 'team' | 'friend' | 'other';
+
+export interface Person {
+  id: string;
+  name: string;
+  aliases?: string[];
+  role?: PersonRole;
+  phone?: string;
+  email?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
 
 export interface Category {
   id: string;
@@ -32,6 +45,8 @@ export interface Transaction {
   walletId: string;
   toWalletId?: string; // Destination wallet for transfers
   clientOrPayer?: string;
+  personId?: string;
+  excludedPersonIds?: string[];
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
   notes?: string;
@@ -54,6 +69,7 @@ export interface PaymentReminder {
   id: string;
   type?: ReminderType;
   clientName: string;
+  personId?: string;
   clientEmail?: string;
   clientPhone?: string;
   projectTitle: string;
@@ -122,6 +138,7 @@ export interface LoanPayment {
 export interface LoanRecord {
   id: string;
   direction: LoanDirection;
+  personId?: string;
   personName: string;
   personPhone?: string;
   title: string;

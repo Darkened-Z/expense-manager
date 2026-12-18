@@ -12,6 +12,7 @@ import { TransactionsLedger } from '@/components/transactions/TransactionsLedger
 import { FreelanceRemindersView } from '@/components/freelance/FreelanceRemindersView';
 import { SavingsView } from '@/components/views/SavingsView';
 import { LoansView } from '@/components/views/LoansView';
+import { PeopleView } from '@/components/views/PeopleView';
 import { WalletsView } from '@/components/views/WalletsView';
 import { CategoriesView } from '@/components/views/CategoriesView';
 import { InsightsView } from '@/components/views/InsightsView';
@@ -36,7 +37,7 @@ import {
 } from '@/lib/auth';
 import { getSupabaseConfig } from '@/lib/supabase';
 import { mergeSnapshots, snapshotHasData } from '@/lib/sync-merge';
-import { Transaction, PaymentReminder, Category, Wallet, AppSettings, TransactionType, SavingsGoal, ReminderType, SimpleSaving, LoanRecord, LoanDirection } from '@/types';
+import { Transaction, PaymentReminder, Category, Wallet, AppSettings, TransactionType, SavingsGoal, ReminderType, SimpleSaving, LoanRecord, LoanDirection, Person } from '@/types';
 import {
   isSupabaseConfigured,
   pushToSupabase,
@@ -56,6 +57,7 @@ export default function Home() {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [simpleSavings, setSimpleSavings] = useState<SimpleSaving[]>([]);
   const [loans, setLoans] = useState<LoanRecord[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
 
   // App UI state
@@ -97,6 +99,8 @@ export default function Home() {
   const [showAddLoanModal, setShowAddLoanModal] = useState<boolean>(false);
   const [addLoanDirection, setAddLoanDirection] = useState<LoanDirection>('taken');
   const [editingLoan, setEditingLoan] = useState<LoanRecord | null>(null);
+  const [preselectedPerson, setPreselectedPerson] = useState<Person | null>(null);
+  const [preselectedLoanPayId, setPreselectedLoanPayId] = useState<string | null>(null);
 
   // Helper function to push local data to both server /api/sync and Supabase
   const pushAllSync = async (snapshot: any, vaultOverride?: string) => {
@@ -117,6 +121,7 @@ export default function Home() {
   };
 
   const reloadAllFromStorage = () => {
+    StorageService.syncPeopleFromRecords();
     setTransactions(StorageService.getTransactions());
     setReminders(StorageService.getReminders());
     setCategories(StorageService.getCategories());
@@ -124,6 +129,7 @@ export default function Home() {
     setSavingsGoals(StorageService.getSavingsGoals());
     setSimpleSavings(StorageService.getSimpleSavings());
     setLoans(StorageService.getLoans());
+    setPeople(StorageService.getPeople());
     const freshSettings = StorageService.getSettings();
     setSettings(freshSettings);
     if (freshSettings.isLockEnabled && freshSettings.passcodeHash) {
@@ -479,7 +485,7 @@ export default function Home() {
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [transactions, reminders, categories, wallets, savingsGoals, simpleSavings, loans, settings, authUser]);
+  }, [transactions, reminders, categories, wallets, savingsGoals, simpleSavings, loans, people, settings, authUser]);
 
   const playChime = () => {
     if (!settings?.enableAudioChime || typeof window === 'undefined') return;
@@ -684,6 +690,7 @@ export default function Home() {
 
       StorageService.addReminder({
         type: txData.type === 'expense' ? 'payable' : 'receivable',
+        personId: txData.personId,
         clientName: txData.clientOrPayer || txData.title,
         projectTitle: txData.title,
         amount: txData.amount,
@@ -871,6 +878,46 @@ export default function Home() {
     playChime();
   };
 
+  const handleAddPerson = (personData: Omit<Person, 'id' | 'createdAt'>): Person => {
+    const created = StorageService.addPerson(personData);
+    setPeople(StorageService.getPeople());
+    return created;
+  };
+
+  const handleUpdatePerson = (id: string, updates: Partial<Person>) => {
+    StorageService.updatePerson(id, updates);
+    setPeople(StorageService.getPeople());
+    setReminders(StorageService.getReminders());
+    setTransactions(StorageService.getTransactions());
+    setLoans(StorageService.getLoans());
+  };
+
+  const handleDeletePerson = (id: string) => {
+    StorageService.deletePerson(id);
+    setPeople(StorageService.getPeople());
+    setReminders(StorageService.getReminders());
+    setTransactions(StorageService.getTransactions());
+    setLoans(StorageService.getLoans());
+  };
+
+  const handleMergePeople = (sourceId: string, targetId: string, preferredName?: string) => {
+    StorageService.mergePeople(sourceId, targetId, preferredName);
+    setPeople(StorageService.getPeople());
+    setReminders(StorageService.getReminders());
+    setTransactions(StorageService.getTransactions());
+    setLoans(StorageService.getLoans());
+  };
+
+  const handleLinkTransactions = (txIds: string[], personId: string) => {
+    StorageService.linkTransactionsToPerson(txIds, personId);
+    setTransactions(StorageService.getTransactions());
+  };
+
+  const handleUnlinkTransaction = (txId: string, personId: string) => {
+    StorageService.unlinkTransactionFromPerson(txId, personId);
+    setTransactions(StorageService.getTransactions());
+  };
+
   const handleUpdateSettings = async (updates: Partial<AppSettings>) => {
     const updated = { ...settings, ...updates };
     StorageService.saveSettings(updated);
@@ -905,15 +952,11 @@ export default function Home() {
       if (data.wallets) StorageService.saveWallets(data.wallets);
       if (data.savingsGoals) StorageService.saveSavingsGoals(data.savingsGoals);
       if (data.simpleSavings) StorageService.saveSimpleSavings(data.simpleSavings);
+      if (data.loans) StorageService.saveLoans(data.loans);
+      if (data.people) StorageService.savePeople(data.people);
       if (data.settings) StorageService.saveSettings(data.settings);
 
-      setTransactions(StorageService.getTransactions());
-      setReminders(StorageService.getReminders());
-      setCategories(StorageService.getCategories());
-      setWallets(StorageService.getWallets());
-      setSavingsGoals(StorageService.getSavingsGoals());
-      setSimpleSavings(StorageService.getSimpleSavings());
-      setSettings(StorageService.getSettings());
+      reloadAllFromStorage();
       alert('Backup restored successfully!');
     } catch {
       alert('Invalid backup JSON file.');
@@ -1251,18 +1294,85 @@ export default function Home() {
                 wallets={wallets}
                 currencySymbol={settings.currencySymbol}
                 settings={settings}
+                initialPaymentLoanId={preselectedLoanPayId}
+                onClearInitialPaymentLoanId={() => setPreselectedLoanPayId(null)}
                 onOpenAddLoan={(direction) => {
                   setEditingLoan(null);
+                  setPreselectedPerson(null);
                   setAddLoanDirection(direction);
                   setShowAddLoanModal(true);
                 }}
                 onEditLoan={(loan) => {
                   setEditingLoan(loan);
+                  setPreselectedPerson(null);
                   setAddLoanDirection(loan.direction);
                   setShowAddLoanModal(true);
                 }}
                 onDeleteLoan={handleDeleteLoan}
                 onRecordPayment={handleRecordLoanPayment}
+              />
+            </div>
+          )}
+
+          {/* TAB: PEOPLE */}
+          {currentTab === 'people' && (
+            <div className="animate-in fade-in duration-200">
+              <PeopleView
+                people={people}
+                reminders={reminders}
+                transactions={transactions}
+                loans={loans}
+                categories={categories}
+                wallets={wallets}
+                currencySymbol={settings.currencySymbol}
+                onAddPerson={handleAddPerson}
+                onUpdatePerson={handleUpdatePerson}
+                onDeletePerson={handleDeletePerson}
+                onMergePeople={handleMergePeople}
+                onLinkTransactions={handleLinkTransactions}
+                onUnlinkTransaction={handleUnlinkTransaction}
+                onOpenAddReminder={(remType, person) => {
+                  setEditingReminder(null);
+                  setPreselectedPerson(person);
+                  setAddReminderType(remType);
+                  setShowAddReminderModal(true);
+                }}
+                onEditReminder={(rem) => {
+                  setEditingReminder(rem);
+                  setPreselectedPerson(null);
+                  setAddReminderType(rem.type || 'receivable');
+                  setShowAddReminderModal(true);
+                }}
+                onOpenCollectReminder={(rem) => {
+                  setPreselectedCollectId(rem.id);
+                  setCurrentTab(rem.type === 'payable' ? 'payables' : 'receivables');
+                }}
+                onOpenAddTransaction={(txType, person) => {
+                  setEditingTransaction(null);
+                  setPreselectedPerson(person);
+                  setAddTxModalType(txType);
+                }}
+                onEditTransaction={(tx) => {
+                  setEditingTransaction(tx);
+                  setPreselectedPerson(null);
+                  setAddTxModalType(tx.type);
+                }}
+                onOpenAddLoan={(dir, person) => {
+                  setEditingLoan(null);
+                  setPreselectedPerson(person);
+                  setAddLoanDirection(dir);
+                  setShowAddLoanModal(true);
+                }}
+                onEditLoan={(loan) => {
+                  setEditingLoan(loan);
+                  setPreselectedPerson(null);
+                  setAddLoanDirection(loan.direction);
+                  setShowAddLoanModal(true);
+                }}
+                onOpenLoanPayment={(loan) => {
+                  setPreselectedLoanPayId(loan.id);
+                  setCurrentTab('loans');
+                }}
               />
             </div>
           )}
@@ -1370,13 +1480,17 @@ export default function Home() {
         <AddTransactionModal
           isOpen={true}
           initialType={addTxModalType}
+          initialPerson={preselectedPerson}
           transactionToEdit={editingTransaction}
           categories={categories}
           wallets={wallets}
+          people={people}
+          onAddPerson={handleAddPerson}
           currencySymbol={settings.currencySymbol}
           onClose={() => {
             setAddTxModalType(null);
             setEditingTransaction(null);
+            setPreselectedPerson(null);
           }}
           onSubmit={handleAddTransaction}
           onUpdate={handleUpdateTransaction}
@@ -1390,12 +1504,16 @@ export default function Home() {
         <AddReminderModal
           isOpen={true}
           initialType={addReminderType}
+          initialPerson={preselectedPerson}
           reminderToEdit={editingReminder}
           currencySymbol={settings.currencySymbol}
           categories={categories}
+          people={people}
+          onAddPerson={handleAddPerson}
           onClose={() => {
             setShowAddReminderModal(false);
             setEditingReminder(null);
+            setPreselectedPerson(null);
           }}
           onSubmit={handleAddReminder}
           onUpdate={handleUpdateReminder}
@@ -1418,12 +1536,16 @@ export default function Home() {
         <AddLoanModal
           isOpen={true}
           initialDirection={addLoanDirection}
+          initialPerson={preselectedPerson}
           loanToEdit={editingLoan}
           wallets={wallets}
+          people={people}
+          onAddPerson={handleAddPerson}
           currencySymbol={settings.currencySymbol}
           onClose={() => {
             setShowAddLoanModal(false);
             setEditingLoan(null);
+            setPreselectedPerson(null);
           }}
           onSubmit={handleAddLoan}
           onUpdate={handleUpdateLoan}

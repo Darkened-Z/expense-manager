@@ -2,18 +2,23 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, ArrowDownLeft, ArrowUpRight, Wallet as WalletIcon } from 'lucide-react';
-import { LoanDirection, LoanRecord, Wallet } from '@/types';
+import { LoanDirection, LoanRecord, Wallet, Person } from '@/types';
 import { DateInputDDMMYYYY } from '@/components/ui/DateInputDDMMYYYY';
+import { PersonSelector } from '@/components/ui/PersonSelector';
 
 interface AddLoanModalProps {
   isOpen: boolean;
   initialDirection?: LoanDirection;
+  initialPerson?: Person | null;
   loanToEdit?: LoanRecord | null;
   wallets: Wallet[];
+  people?: Person[];
+  onAddPerson?: (data: Omit<Person, 'id' | 'createdAt'>) => Person;
   currencySymbol: string;
   onClose: () => void;
   onSubmit: (data: {
     direction: LoanDirection;
+    personId?: string;
     personName: string;
     personPhone?: string;
     title: string;
@@ -30,14 +35,18 @@ interface AddLoanModalProps {
 export const AddLoanModal: React.FC<AddLoanModalProps> = ({
   isOpen,
   initialDirection = 'taken',
+  initialPerson = null,
   loanToEdit,
   wallets,
+  people = [],
+  onAddPerson,
   currencySymbol,
   onClose,
   onSubmit,
   onUpdate,
 }) => {
   const [direction, setDirection] = useState<LoanDirection>(initialDirection);
+  const [personId, setPersonId] = useState<string | undefined>(undefined);
   const [personName, setPersonName] = useState('');
   const [personPhone, setPersonPhone] = useState('');
   const [title, setTitle] = useState('');
@@ -54,6 +63,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
     setError(null);
     if (loanToEdit) {
       setDirection(loanToEdit.direction);
+      setPersonId(loanToEdit.personId);
       setPersonName(loanToEdit.personName);
       setPersonPhone(loanToEdit.personPhone || '');
       setTitle(loanToEdit.title);
@@ -65,8 +75,9 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
       setNotes(loanToEdit.notes || '');
     } else {
       setDirection(initialDirection);
-      setPersonName('');
-      setPersonPhone('');
+      setPersonId(initialPerson?.id);
+      setPersonName(initialPerson?.name || '');
+      setPersonPhone(initialPerson?.phone || '');
       setTitle('');
       setPrincipalAmount('');
       setTakenOrGivenDate(new Date().toISOString().split('T')[0]);
@@ -102,6 +113,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
     if (loanToEdit && onUpdate) {
       onUpdate(loanToEdit.id, {
         direction,
+        personId,
         personName: personName.trim(),
         personPhone: personPhone.trim() || undefined,
         title: title.trim(),
@@ -116,6 +128,7 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
 
     onSubmit({
       direction,
+      personId,
       personName: personName.trim(),
       personPhone: personPhone.trim() || undefined,
       title: title.trim(),
@@ -183,33 +196,33 @@ export const AddLoanModal: React.FC<AddLoanModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                {isTaken ? 'Lender Name *' : 'Borrower Name *'}
-              </label>
-              <input
-                type="text"
-                required
-                placeholder={isTaken ? 'Lender name' : 'Borrower name'}
-                value={personName}
-                onChange={(e) => setPersonName(e.target.value)}
-                className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
-              />
-            </div>
+          <PersonSelector
+            people={people}
+            personId={personId}
+            personName={personName}
+            label={isTaken ? 'Lender *' : 'Borrower *'}
+            required
+            placeholder={isTaken ? 'Lender name' : 'Borrower name'}
+            defaultRole="friend"
+            onAddPerson={onAddPerson}
+            onChange={(sel) => {
+              setPersonId(sel.personId);
+              setPersonName(sel.name);
+              if (sel.person?.phone && !personPhone) setPersonPhone(sel.person.phone);
+            }}
+          />
 
-            <div>
-              <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                WhatsApp / Phone (Optional)
-              </label>
-              <input
-                type="text"
-                placeholder="03001234567"
-                value={personPhone}
-                onChange={(e) => setPersonPhone(e.target.value)}
-                className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
-              />
-            </div>
+          <div>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+              WhatsApp / Phone (Optional)
+            </label>
+            <input
+              type="text"
+              placeholder="03001234567"
+              value={personPhone}
+              onChange={(e) => setPersonPhone(e.target.value)}
+              className="w-full h-9 bg-[#161821] text-white text-xs px-3 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

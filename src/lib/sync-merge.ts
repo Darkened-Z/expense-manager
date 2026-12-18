@@ -6,6 +6,7 @@ import type {
   SavingsGoal,
   SimpleSaving,
   LoanRecord,
+  Person,
   AppSettings,
 } from '@/types';
 
@@ -17,6 +18,7 @@ export interface SyncSnapshot {
   savingsGoals: SavingsGoal[];
   simpleSavings: SimpleSaving[];
   loans: LoanRecord[];
+  people?: Person[];
   settings: AppSettings;
   tombstones?: Record<string, string>;
   updatedAt?: string;
@@ -29,7 +31,8 @@ type CollectionName =
   | 'wallets'
   | 'savingsGoals'
   | 'simpleSavings'
-  | 'loans';
+  | 'loans'
+  | 'people';
 
 const COLLECTIONS: CollectionName[] = [
   'transactions',
@@ -39,6 +42,7 @@ const COLLECTIONS: CollectionName[] = [
   'savingsGoals',
   'simpleSavings',
   'loans',
+  'people',
 ];
 
 interface Identified {
@@ -234,6 +238,7 @@ export function mergeSnapshots(
     savingsGoals: [],
     simpleSavings: [],
     loans: [],
+    people: [],
     settings: chooseSettings(local.settings, remote.settings, localTime, remoteTime),
     tombstones,
     updatedAt: new Date(Math.max(localTime, remoteTime, Date.now())).toISOString(),
@@ -310,6 +315,7 @@ export function snapshotHasData(snapshot: Partial<SyncSnapshot> | null | undefin
       (snapshot.reminders?.length || 0) > 0 ||
       (snapshot.simpleSavings?.length || 0) > 0 ||
       (snapshot.loans?.length || 0) > 0 ||
+      (snapshot.people?.length || 0) > 0 ||
       (snapshot.savingsGoals || []).some((g) => (g.currentAmount || 0) > 0) ||
       (snapshot.wallets || []).some((w) => (w.balance || 0) !== 0)
   );

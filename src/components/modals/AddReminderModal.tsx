@@ -2,20 +2,25 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Clock, Calendar, DollarSign, User, FileText, Bell, ArrowUpRight, ArrowDownLeft, AlertTriangle, Pencil, Repeat } from 'lucide-react';
-import { Category, ReminderType, PaymentReminder, ReminderAmountType } from '@/types';
+import { Category, ReminderType, PaymentReminder, ReminderAmountType, Person } from '@/types';
 import { formatDateDDMMYYYY, formatCash } from '@/lib/formatters';
 import { SUPPORTED_CURRENCIES, getDefaultRate, getCurrencySymbol } from '@/lib/currencies';
 import { DateInputDDMMYYYY } from '@/components/ui/DateInputDDMMYYYY';
+import { PersonSelector } from '@/components/ui/PersonSelector';
 
 interface AddReminderModalProps {
   isOpen: boolean;
   initialType?: ReminderType;
+  initialPerson?: Person | null;
   reminderToEdit?: PaymentReminder | null;
   currencySymbol: string;
   categories?: Category[];
+  people?: Person[];
+  onAddPerson?: (data: Omit<Person, 'id' | 'createdAt'>) => Person;
   onClose: () => void;
   onSubmit: (reminder: {
     type?: ReminderType;
+    personId?: string;
     clientName: string;
     clientEmail?: string;
     clientPhone?: string;
@@ -46,14 +51,18 @@ interface AddReminderModalProps {
 export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   isOpen,
   initialType = 'receivable',
+  initialPerson = null,
   reminderToEdit = null,
   currencySymbol,
   categories = [],
+  people = [],
+  onAddPerson,
   onClose,
   onSubmit,
   onUpdate,
 }) => {
   const [type, setType] = useState<ReminderType>(initialType);
+  const [personId, setPersonId] = useState<string | undefined>(undefined);
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -83,6 +92,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     if (isOpen) {
       if (reminderToEdit) {
         setType(reminderToEdit.type || 'receivable');
+        setPersonId(reminderToEdit.personId);
         setClientName(reminderToEdit.clientName || '');
         setClientEmail(reminderToEdit.clientEmail || '');
         setClientPhone(reminderToEdit.clientPhone || '');
@@ -137,9 +147,10 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         const remStr = rem.toISOString().split('T')[0];
 
         setType(initialType);
-        setClientName('');
-        setClientEmail('');
-        setClientPhone('');
+        setPersonId(initialPerson?.id);
+        setClientName(initialPerson?.name || '');
+        setClientEmail(initialPerson?.email || '');
+        setClientPhone(initialPerson?.phone || '');
         setProjectTitle('');
         setInvoiceNumber(initialType === 'payable' ? `PAY-${new Date().getFullYear()}-${Math.floor(10 + Math.random() * 90)}` : `INV-${new Date().getFullYear()}-${Math.floor(10 + Math.random() * 90)}`);
         setAmountType('fixed');
@@ -245,6 +256,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
     const payload = {
       type,
+      personId,
       clientName: clientName.trim(),
       clientEmail: clientEmail.trim() || undefined,
       clientPhone: clientPhone.trim() || undefined,
@@ -358,17 +370,34 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
             </button>
           </div>
 
-          {/* Client / Payee Name & Reference */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          {/* Person / Client / Payee & Reference */}
+          <PersonSelector
+            people={people}
+            personId={personId}
+            personName={clientName}
+            label={type === 'payable' ? 'Payee / Person / Vendor' : 'Client / Person'}
+            required
+            placeholder={type === 'payable' ? 'Name' : 'Client'}
+            defaultRole={type === 'payable' ? 'vendor' : 'client'}
+            onAddPerson={onAddPerson}
+            onChange={(sel) => {
+              setPersonId(sel.personId);
+              setClientName(sel.name);
+              if (sel.person?.phone && !clientPhone) setClientPhone(sel.person.phone);
+              if (sel.person?.email && !clientEmail) setClientEmail(sel.person.email);
+            }}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
               <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-                {type === 'payable' ? 'Payee / Person / Vendor' : 'Client Name / Org'}
+                {type === 'payable' ? 'Expense / Salary Purpose' : 'Project / Deliverable Title'}
               </label>
               <input
                 type="text"
-                placeholder={type === 'payable' ? 'Name' : 'Client'}
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
+                placeholder={type === 'payable' ? 'Purpose' : 'Project'}
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
                 className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
                 required
               />
@@ -385,20 +414,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 className="w-full bg-[#171922] text-white text-xs font-mono px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
               />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-              {type === 'payable' ? 'Expense / Salary Purpose' : 'Project / Deliverable Title'}
-            </label>
-            <input
-              type="text"
-              placeholder={type === 'payable' ? 'Purpose' : 'Project'}
-              value={projectTitle}
-              onChange={(e) => setProjectTitle(e.target.value)}
-              className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
-              required
-            />
           </div>
 
 

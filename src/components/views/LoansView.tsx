@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -28,6 +28,8 @@ interface LoansViewProps {
   wallets: Wallet[];
   currencySymbol: string;
   settings: AppSettings;
+  initialPaymentLoanId?: string | null;
+  onClearInitialPaymentLoanId?: () => void;
   onOpenAddLoan: (direction: LoanDirection) => void;
   onEditLoan: (loan: LoanRecord) => void;
   onDeleteLoan: (id: string) => void;
@@ -48,6 +50,8 @@ export const LoansView: React.FC<LoansViewProps> = ({
   wallets,
   currencySymbol,
   settings,
+  initialPaymentLoanId = null,
+  onClearInitialPaymentLoanId,
   onOpenAddLoan,
   onEditLoan,
   onDeleteLoan,
@@ -132,6 +136,15 @@ export const LoansView: React.FC<LoansViewProps> = ({
     setPayAdjustWallet(true);
     setPayNote('');
   };
+
+  useEffect(() => {
+    if (!initialPaymentLoanId) return;
+    const match = loans.find((l) => l.id === initialPaymentLoanId && l.status !== 'settled');
+    if (match) {
+      openPaymentModal(match);
+    }
+    if (onClearInitialPaymentLoanId) onClearInitialPaymentLoanId();
+  }, [initialPaymentLoanId, loans, onClearInitialPaymentLoanId]);
 
   const handleConfirmPayment = (e: React.FormEvent) => {
     e.preventDefault();

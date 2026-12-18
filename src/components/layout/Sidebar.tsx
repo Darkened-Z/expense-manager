@@ -17,6 +17,7 @@ import {
   ArrowDownLeft,
   LogOut,
   Scale,
+  Users,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -91,6 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: overdueLoansCount > 0 ? `${overdueLoansCount} overdue` : activeLoansCount > 0 ? `${activeLoansCount} open` : null,
       badgeType: overdueLoansCount > 0 ? 'danger' : 'warning',
     },
+    { id: 'people', label: 'People', icon: Users },
     { id: 'savings', label: 'Savings & Goals', icon: PiggyBank },
     { id: 'wallets', label: 'Wallets & Accounts', icon: Wallet },
     { id: 'categories', label: 'Categories & Sources', icon: Tag },

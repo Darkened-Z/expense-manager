@@ -2,19 +2,23 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Plus, ArrowDownLeft, ArrowUpRight, DollarSign, Calendar, Clock, Tag, Wallet as WalletIcon, Pencil, Camera, Image as ImageIcon, Trash2 } from 'lucide-react';
-import { Category, Wallet, TransactionType, Transaction } from '@/types';
+import { Category, Wallet, TransactionType, Transaction, Person } from '@/types';
 import { formatDateDDMMYYYY, formatCash } from '@/lib/formatters';
 import { SUPPORTED_CURRENCIES, getDefaultRate, getCurrencySymbol } from '@/lib/currencies';
 import { compressImageToDataUrl } from '@/lib/images';
 import { StorageService } from '@/lib/storage';
 import { DateInputDDMMYYYY } from '@/components/ui/DateInputDDMMYYYY';
+import { PersonSelector } from '@/components/ui/PersonSelector';
 
 interface AddTransactionModalProps {
   isOpen: boolean;
   initialType?: TransactionType;
+  initialPerson?: Person | null;
   transactionToEdit?: Transaction | null;
   categories: Category[];
   wallets: Wallet[];
+  people?: Person[];
+  onAddPerson?: (data: Omit<Person, 'id' | 'createdAt'>) => Person;
   currencySymbol: string;
   onClose: () => void;
   onSubmit: (tx: {
@@ -23,6 +27,7 @@ interface AddTransactionModalProps {
     title: string;
     categoryId: string;
     walletId: string;
+    personId?: string;
     clientOrPayer?: string;
     date: string;
     time: string;
@@ -43,9 +48,12 @@ interface AddTransactionModalProps {
 export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   isOpen,
   initialType = 'expense',
+  initialPerson = null,
   transactionToEdit = null,
   categories,
   wallets,
+  people = [],
+  onAddPerson,
   currencySymbol,
   onClose,
   onSubmit,
@@ -58,6 +66,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [currency, setCurrency] = useState<string>('PKR');
   const [exchangeRate, setExchangeRate] = useState<string>('1');
   const [title, setTitle] = useState<string>('');
+  const [personId, setPersonId] = useState<string | undefined>(undefined);
   const [clientOrPayer, setClientOrPayer] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [showAddCategoryInline, setShowAddCategoryInline] = useState(false);
@@ -110,6 +119,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             : ''
         );
         setTitle(transactionToEdit.title || '');
+        setPersonId(transactionToEdit.personId);
         setClientOrPayer(transactionToEdit.clientOrPayer || '');
         setCategoryId(transactionToEdit.categoryId || '');
         setWalletId(transactionToEdit.walletId || wallets[0]?.id || '');
@@ -128,7 +138,8 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         setExchangeRate('1');
         setAmount('');
         setTitle('');
-        setClientOrPayer('');
+        setPersonId(initialPerson?.id);
+        setClientOrPayer(initialPerson?.name || '');
         setNotes('');
         setAttachmentUrl(null);
         setError(null);
@@ -191,6 +202,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         amount: computedPKR,
         type,
         title: title.trim(),
+        personId,
         clientOrPayer: clientOrPayer.trim() || undefined,
         categoryId: type === 'transfer' ? 'cat-transfer' : categoryId,
         walletId,
@@ -210,6 +222,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
         amount: computedPKR,
         type,
         title: title.trim(),
+        personId,
         clientOrPayer: clientOrPayer.trim() || undefined,
         categoryId,
         walletId,
@@ -490,19 +503,22 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             />
           </div>
 
-          {/* Client or Payer (Optional) */}
-          <div>
-            <label className="block text-[11px] font-medium text-zinc-400 mb-1">
-              {type === 'deposit' ? 'From Person / Source (Optional)' : 'Client / Vendor (Optional)'}
-            </label>
-            <input
-              type="text"
+          {/* Person / Client or Payer (Optional) */}
+          {type !== 'transfer' && (
+            <PersonSelector
+              people={people}
+              personId={personId}
+              personName={clientOrPayer}
+              label={type === 'deposit' ? 'From Person / Source (Optional)' : 'Person / Client / Vendor (Optional)'}
               placeholder={type === 'deposit' ? 'Person / Source' : 'Client / Vendor'}
-              value={clientOrPayer}
-              onChange={(e) => setClientOrPayer(e.target.value)}
-              className="w-full bg-[#171922] text-white text-xs px-3.5 py-2.5 rounded-none border border-[#2c303d] focus:outline-none focus:border-[#52596e]"
+              defaultRole={type === 'income' ? 'client' : type === 'deposit' ? 'friend' : 'vendor'}
+              onAddPerson={onAddPerson}
+              onChange={(sel) => {
+                setPersonId(sel.personId);
+                setClientOrPayer(sel.name);
+              }}
             />
-          </div>
+          )}
 
           {/* Category & Wallet Dropdowns */}
           <div className="grid grid-cols-2 gap-3">

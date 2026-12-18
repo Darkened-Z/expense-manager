@@ -1,6 +1,13 @@
-import { Transaction, PaymentReminder, Category, Wallet, AppSettings, PaymentReminderStatus, SavingsGoal, SimpleSaving, LoanRecord, LoanStatus, LoanPayment } from '@/types';
+import { Transaction, PaymentReminder, Category, Wallet, AppSettings, PaymentReminderStatus, SavingsGoal, SimpleSaving, LoanRecord, LoanStatus, LoanPayment, Person, PersonRole } from '@/types';
 import { DEFAULT_CATEGORIES, DEFAULT_WALLETS, DEFAULT_SETTINGS, INITIAL_REMINDERS, INITIAL_TRANSACTIONS, INITIAL_SAVINGS_GOALS } from './constants';
 import { formatDateDDMMYYYY } from './formatters';
+import {
+  getPersonAllNames,
+  loanMatchesPerson,
+  reminderMatchesPerson,
+  textMatchesPersonName,
+  transactionMatchesPerson,
+} from './people-utils';
 
 const KEYS = {
   TRANSACTIONS: 'expense_manager_txs_v5',
@@ -10,6 +17,7 @@ const KEYS = {
   SAVINGS: 'expense_manager_savings_v5',
   SIMPLE_SAVINGS: 'expense_manager_simple_savings_v5',
   LOANS: 'expense_manager_loans_v5',
+  PEOPLE: 'expense_manager_people_v5',
   SETTINGS: 'expense_manager_settings_v5',
   IS_LOCKED: 'expense_manager_session_locked',
   UNLOCKED_HASH: 'expense_manager_unlocked_hash',
@@ -463,6 +471,9 @@ export const StorageService = {
           : `Client Payment: ${client} - ${project}`;
         txUpdates.clientOrPayer = client;
       }
+      if (updates.personId !== undefined) {
+        txUpdates.personId = updates.personId;
+      }
       if (updates.frequency !== undefined) {
         txUpdates.frequency = updates.frequency;
       }
@@ -579,6 +590,7 @@ export const StorageService = {
         ? `Payment Paid: ${rem.clientName} (${rem.projectTitle})`
         : `Client Payment: ${rem.clientName} - ${rem.projectTitle}`,
       clientOrPayer: rem.clientName,
+      personId: rem.personId,
       categoryId: resolvedCatId,
       walletId: walletId,
       date: todayStr,
@@ -653,6 +665,7 @@ export const StorageService = {
       this.addReminder({
         type: rem.type,
         clientName: rem.clientName,
+        personId: rem.personId,
         clientEmail: rem.clientEmail,
         clientPhone: rem.clientPhone,
         projectTitle: rem.projectTitle,
@@ -1020,6 +1033,7 @@ export const StorageService = {
 
   addLoan(data: {
     direction: 'taken' | 'given';
+    personId?: string;
     personName: string;
     personPhone?: string;
     title: string;
@@ -1042,6 +1056,7 @@ export const StorageService = {
         categoryId: data.direction === 'taken' ? 'cat-deposit' : 'cat-misc',
         walletId: data.walletId,
         clientOrPayer: data.personName,
+        personId: data.personId,
         date: data.takenOrGivenDate,
         time: nowTime,
         notes: data.notes,
@@ -1053,6 +1068,7 @@ export const StorageService = {
     const newLoan: LoanRecord = {
       id: 'loan-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
       direction: data.direction,
+      personId: data.personId,
       personName: data.personName.trim(),
       personPhone: data.personPhone?.trim() || undefined,
       title: data.title.trim(),
@@ -1123,6 +1139,7 @@ export const StorageService = {
         categoryId: target.direction === 'taken' ? 'cat-misc' : 'cat-deposit',
         walletId: payment.walletId,
         clientOrPayer: target.personName,
+        personId: target.personId,
         date: payment.date,
         time: nowTime,
         notes: payment.note,
@@ -1167,6 +1184,374 @@ export const StorageService = {
   deleteLoan(id: string): void {
     const loans = this.getLoans();
     this.saveLoans(loans.filter((l) => l.id !== id));
+  },
+
+  // --- People (Contacts & Shared Directory) ---
+  getPeople(): Person[] {
+    if (typeof window === 'undefined') return [];
+    const raw = localStorage.getItem(KEYS.PEOPLE);
+    if (!raw) return [];
+    try {
+      const parsed: Person[] = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  savePeople(people: Person[]): void {
+    if (typeof window === 'undefined') return;
+    const stamped = this.stampCollection('people', people, this.getPeople());
+    localStorage.setItem(KEYS.PEOPLE, JSON.stringify(stamped));
+    this.markLocalUpdate();
+  },
+
+  addPerson(data: Omit<Person, 'id' | 'createdAt'>): Person {
+    const people = this.getPeople();
+    const cleanName = data.name.trim();
+    const normalized = cleanName.toLowerCase();
+    const existing = people.find((p) => p.name.trim().toLowerCase() === normalized);
+    if (existing) {
+      const updatedExisting: Person = {
+        ...existing,
+        phone: existing.phone || data.phone?.trim() || undefined,
+        email: existing.email || data.email?.trim() || undefined,
+        role: existing.role || data.role,
+        notes: existing.notes || data.notes?.trim() || undefined,
+      };
+      if (JSON.stringify(updatedExisting) !== JSON.stringify(existing)) {
+        this.savePeople(people.map((p) => (p.id === existing.id ? updatedExisting : p)));
+      }
+      return updatedExisting;
+    }
+
+    const newPerson: Person = {
+      id: 'per-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+      name: cleanName,
+      role: data.role || 'other',
+      phone: data.phone?.trim() || undefined,
+      email: data.email?.trim() || undefined,
+      notes: data.notes?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    this.savePeople([newPerson, ...people]);
+    return newPerson;
+  },
+
+  updatePerson(id: string, updates: Partial<Person>): Person[] {
+    const people = this.getPeople();
+    const existing = people.find((p) => p.id === id);
+    if (!existing) return people;
+
+    const cleanName = updates.name !== undefined ? updates.name.trim() : existing.name;
+    const finalName = cleanName || existing.name;
+    const nextAliases =
+      updates.aliases !== undefined
+        ? Array.from(
+            new Set(
+              updates.aliases
+                .map((a) => a.trim())
+                .filter((a) => a && a.toLowerCase() !== finalName.toLowerCase())
+            )
+          )
+        : existing.aliases;
+
+    const nextPerson: Person = {
+      ...existing,
+      ...updates,
+      name: finalName,
+      aliases: nextAliases && nextAliases.length > 0 ? nextAliases : undefined,
+      phone: updates.phone !== undefined ? updates.phone.trim() || undefined : existing.phone,
+      email: updates.email !== undefined ? updates.email.trim() || undefined : existing.email,
+      notes: updates.notes !== undefined ? updates.notes.trim() || undefined : existing.notes,
+    };
+
+    const updatedPeople = people.map((p) => (p.id === id ? nextPerson : p));
+    this.savePeople(updatedPeople);
+
+    if (nextPerson.name !== existing.name) {
+      const rems = this.getReminders();
+      if (rems.some((r) => r.personId === id)) {
+        this.saveReminders(
+          rems.map((r) => (r.personId === id ? { ...r, clientName: nextPerson.name } : r))
+        );
+      }
+      const txs = this.getTransactions();
+      if (txs.some((t) => t.personId === id)) {
+        this.saveTransactions(
+          txs.map((t) => (t.personId === id ? { ...t, clientOrPayer: nextPerson.name } : t))
+        );
+      }
+      const loans = this.getLoans();
+      if (loans.some((l) => l.personId === id)) {
+        this.saveLoans(
+          loans.map((l) => (l.personId === id ? { ...l, personName: nextPerson.name } : l))
+        );
+      }
+    }
+
+    return updatedPeople;
+  },
+
+  deletePerson(id: string): void {
+    const people = this.getPeople();
+    this.savePeople(people.filter((p) => p.id !== id));
+
+    const rems = this.getReminders();
+    if (rems.some((r) => r.personId === id)) {
+      this.saveReminders(rems.map((r) => (r.personId === id ? { ...r, personId: undefined } : r)));
+    }
+    const txs = this.getTransactions();
+    if (txs.some((t) => t.personId === id)) {
+      this.saveTransactions(txs.map((t) => (t.personId === id ? { ...t, personId: undefined } : t)));
+    }
+    const loans = this.getLoans();
+    if (loans.some((l) => l.personId === id)) {
+      this.saveLoans(loans.map((l) => (l.personId === id ? { ...l, personId: undefined } : l)));
+    }
+  },
+
+  mergePeople(sourceId: string, targetId: string, preferredName?: string): Person[] {
+    if (sourceId === targetId) return this.getPeople();
+    const people = this.getPeople();
+    const source = people.find((p) => p.id === sourceId);
+    const target = people.find((p) => p.id === targetId);
+    if (!source || !target) return people;
+
+    const finalName = (preferredName || target.name).trim() || target.name;
+    const seen = new Set<string>([finalName.toLowerCase()]);
+    const mergedAliases: string[] = [];
+
+    for (const candidate of [
+      target.name,
+      ...(target.aliases || []),
+      source.name,
+      ...(source.aliases || []),
+    ]) {
+      const clean = (candidate || '').trim();
+      const norm = clean.toLowerCase();
+      if (clean && !seen.has(norm)) {
+        seen.add(norm);
+        mergedAliases.push(clean);
+      }
+    }
+
+    const updatedTarget: Person = {
+      ...target,
+      name: finalName,
+      aliases: mergedAliases.length > 0 ? mergedAliases : undefined,
+      phone: target.phone || source.phone,
+      email: target.email || source.email,
+      notes: [target.notes, source.notes].filter(Boolean).join(' · ') || undefined,
+    };
+
+    const nextPeople = people
+      .filter((p) => p.id !== sourceId)
+      .map((p) => (p.id === targetId ? updatedTarget : p));
+    this.savePeople(nextPeople);
+
+    const rems = this.getReminders();
+    let remDirty = false;
+    const nextRems = rems.map((r) => {
+      if (r.personId === sourceId || (!r.personId && reminderMatchesPerson(source, r))) {
+        remDirty = true;
+        return { ...r, personId: targetId };
+      }
+      return r;
+    });
+    if (remDirty) this.saveReminders(nextRems);
+
+    const loans = this.getLoans();
+    let loanDirty = false;
+    const nextLoans = loans.map((l) => {
+      if (l.personId === sourceId || (!l.personId && loanMatchesPerson(source, l))) {
+        loanDirty = true;
+        return { ...l, personId: targetId };
+      }
+      return l;
+    });
+    if (loanDirty) this.saveLoans(nextLoans);
+
+    const txs = this.getTransactions();
+    let txDirty = false;
+    const nextTxs = txs.map((t) => {
+      if (t.personId === sourceId || (!t.personId && transactionMatchesPerson(source, t))) {
+        txDirty = true;
+        const nextExcl = (t.excludedPersonIds || []).filter((eid) => eid !== sourceId && eid !== targetId);
+        return {
+          ...t,
+          personId: targetId,
+          excludedPersonIds: nextExcl.length > 0 ? nextExcl : undefined,
+        };
+      }
+      return t;
+    });
+    if (txDirty) this.saveTransactions(nextTxs);
+
+    return nextPeople;
+  },
+
+  linkTransactionsToPerson(txIds: string[], personId: string): Transaction[] {
+    if (txIds.length === 0) return this.getTransactions();
+    const idSet = new Set(txIds);
+    const txs = this.getTransactions();
+    const next = txs.map((t) => {
+      if (!idSet.has(t.id)) return t;
+      const nextExcl = (t.excludedPersonIds || []).filter((eid) => eid !== personId);
+      return {
+        ...t,
+        personId,
+        excludedPersonIds: nextExcl.length > 0 ? nextExcl : undefined,
+      };
+    });
+    this.saveTransactions(next);
+    return next;
+  },
+
+  unlinkTransactionFromPerson(txId: string, personId: string): Transaction[] {
+    const txs = this.getTransactions();
+    const next = txs.map((t) => {
+      if (t.id !== txId) return t;
+      const excl = Array.from(new Set([...(t.excludedPersonIds || []), personId]));
+      return {
+        ...t,
+        personId: t.personId === personId ? undefined : t.personId,
+        excludedPersonIds: excl,
+      };
+    });
+    this.saveTransactions(next);
+    return next;
+  },
+
+  syncPeopleFromRecords(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const people = this.getPeople();
+      const reminders = this.getReminders();
+      const loans = this.getLoans();
+      const txs = this.getTransactions();
+      const tombstones = this.getTombstones();
+
+      const byNormalizedName = new Map<string, Person>();
+      const validIds = new Set<string>();
+      for (const p of people) {
+        validIds.add(p.id);
+        for (const nm of getPersonAllNames(p)) {
+          const norm = nm.toLowerCase();
+          if (norm && !byNormalizedName.has(norm)) {
+            byNormalizedName.set(norm, p);
+          }
+        }
+      }
+
+      const toSlug = (val: string) =>
+        val
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'person';
+
+      const newPeople: Person[] = [];
+      const ensureAutoPerson = (
+        rawName: string | undefined,
+        role: PersonRole,
+        phone?: string,
+        email?: string
+      ): Person | undefined => {
+        const clean = rawName?.trim();
+        if (!clean) return undefined;
+        const norm = clean.toLowerCase();
+        const existing = byNormalizedName.get(norm);
+        if (existing) return existing;
+
+        const autoId = `per-auto-${toSlug(clean)}`;
+        if (tombstones[tombstoneKey('people', autoId)]) {
+          return undefined;
+        }
+        const created: Person = {
+          id: autoId,
+          name: clean,
+          role,
+          phone: phone?.trim() || undefined,
+          email: email?.trim() || undefined,
+          createdAt: new Date().toISOString(),
+        };
+        byNormalizedName.set(norm, created);
+        validIds.add(created.id);
+        newPeople.push(created);
+        return created;
+      };
+
+      let remChanged = false;
+      const nextReminders = reminders.map((r) => {
+        if (r.personId && validIds.has(r.personId)) return r;
+        const role: PersonRole = r.type === 'payable' ? 'vendor' : 'client';
+        const match = ensureAutoPerson(r.clientName, role, r.clientPhone, r.clientEmail);
+        if (match && r.personId !== match.id) {
+          remChanged = true;
+          return { ...r, personId: match.id };
+        }
+        return r;
+      });
+
+      let loanChanged = false;
+      const nextLoans = loans.map((l) => {
+        if (l.personId && validIds.has(l.personId)) return l;
+        const match = ensureAutoPerson(l.personName, 'friend', l.personPhone);
+        if (match && l.personId !== match.id) {
+          loanChanged = true;
+          return { ...l, personId: match.id };
+        }
+        return l;
+      });
+
+      const allPeopleNow = [...newPeople, ...people];
+      let txChanged = false;
+      const nextTxs = txs.map((t) => {
+        if (t.personId && validIds.has(t.personId)) return t;
+        if (t.type === 'transfer') return t;
+
+        const normPayer = t.clientOrPayer?.trim().toLowerCase();
+        let match: Person | undefined = normPayer ? byNormalizedName.get(normPayer) : undefined;
+        if (match && t.excludedPersonIds?.includes(match.id)) match = undefined;
+
+        if (!match && t.clientOrPayer) {
+          match = allPeopleNow.find(
+            (p) =>
+              !t.excludedPersonIds?.includes(p.id) &&
+              textMatchesPersonName(t.clientOrPayer, getPersonAllNames(p))
+          );
+        }
+        if (!match && t.title) {
+          match = allPeopleNow.find(
+            (p) =>
+              !t.excludedPersonIds?.includes(p.id) &&
+              textMatchesPersonName(t.title, getPersonAllNames(p))
+          );
+        }
+
+        if (match && t.personId !== match.id) {
+          txChanged = true;
+          return { ...t, personId: match.id };
+        }
+        return t;
+      });
+
+      if (newPeople.length > 0) {
+        this.savePeople([...newPeople, ...people]);
+      }
+      if (remChanged) {
+        this.saveReminders(nextReminders);
+      }
+      if (loanChanged) {
+        this.saveLoans(nextLoans);
+      }
+      if (txChanged) {
+        this.saveTransactions(nextTxs);
+      }
+    } catch {
+      // ignore migration errors
+    }
   },
 
   // --- Settings & Passcode ---
@@ -1270,6 +1655,7 @@ export const StorageService = {
       savingsGoals: this.getSavingsGoals(),
       simpleSavings: this.getSimpleSavings(),
       loans: this.getLoans(),
+      people: this.getPeople(),
       settings: this.getSettings(),
     };
     return JSON.stringify(data, null, 2);
@@ -1327,6 +1713,7 @@ export const StorageService = {
       savingsGoals: this.getSavingsGoals(),
       simpleSavings: this.getSimpleSavings(),
       loans: this.getLoans(),
+      people: this.getPeople(),
       settings: this.getSettings(),
       tombstones: this.getTombstones(),
       updatedAt: this.getLastUpdateTime(),
@@ -1366,6 +1753,9 @@ export const StorageService = {
     }
     if (Array.isArray(cloud.loans)) {
       localStorage.setItem(KEYS.LOANS, JSON.stringify(this.applyTombstones('loans', cloud.loans)));
+    }
+    if (Array.isArray(cloud.people)) {
+      localStorage.setItem(KEYS.PEOPLE, JSON.stringify(this.applyTombstones('people', cloud.people)));
     }
     if (cloud.settings) localStorage.setItem(KEYS.SETTINGS, JSON.stringify(cloud.settings));
     if (cloud.updatedAt) {
@@ -1430,6 +1820,7 @@ export const StorageService = {
     this.recordTombstonesForRemoved('savingsGoals', this.getSavingsGoals());
     this.recordTombstonesForRemoved('simpleSavings', this.getSimpleSavings());
     this.recordTombstonesForRemoved('loans', this.getLoans());
+    this.recordTombstonesForRemoved('people', this.getPeople());
     localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(INITIAL_TRANSACTIONS));
     localStorage.setItem(KEYS.REMINDERS, JSON.stringify(INITIAL_REMINDERS));
     localStorage.setItem(KEYS.CATEGORIES, JSON.stringify(DEFAULT_CATEGORIES));
@@ -1437,6 +1828,7 @@ export const StorageService = {
     localStorage.setItem(KEYS.SAVINGS, JSON.stringify(INITIAL_SAVINGS_GOALS));
     localStorage.removeItem(KEYS.SIMPLE_SAVINGS);
     localStorage.removeItem(KEYS.LOANS);
+    localStorage.removeItem(KEYS.PEOPLE);
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
     sessionStorage.removeItem(KEYS.IS_LOCKED);
     sessionStorage.removeItem(KEYS.UNLOCKED_HASH);
@@ -1475,6 +1867,7 @@ export const StorageService = {
       (snap.reminders?.length || 0) > 0 ||
       (snap.simpleSavings?.length || 0) > 0 ||
       (snap.loans?.length || 0) > 0 ||
+      (snap.people?.length || 0) > 0 ||
       (snap.wallets || []).some((w: any) => (w.balance || 0) !== 0) ||
       Boolean(snap.settings?.passcodeHash)
     );
@@ -1489,6 +1882,7 @@ export const StorageService = {
     localStorage.setItem(KEYS.SAVINGS, JSON.stringify(INITIAL_SAVINGS_GOALS));
     localStorage.removeItem(KEYS.SIMPLE_SAVINGS);
     localStorage.removeItem(KEYS.LOANS);
+    localStorage.removeItem(KEYS.PEOPLE);
     localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
     localStorage.removeItem(KEYS.LAST_UPDATE);
     localStorage.removeItem(KEYS.LAST_SYNC);
